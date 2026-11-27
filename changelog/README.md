@@ -32,6 +32,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-11-16 | [2026-11-16_map-viewer-roads.md](2026-11-16_map-viewer-roads.md) | Branch `analysis/scalar2-outputs`: `view_map_3d.py` shows the Jakarta roads by class, names saved images after the map and box and writes the cut-out coordinates (image text and `<png>.yaml`); optional `map.yaml` next to the `.dat` files (first piece of the map library). Synthetic map only, not run on the real map or interactively | `c3482a6` `1d42e78` |
 | 2026-11-17 | [2026-11-17_plume-height-references.md](2026-11-17_plume-height-references.md) | Branch `analysis/scalar2-outputs`: dispersion figures compare like with like: model height of the concentration maximum against Stull eq. 19.32 (left), model mean height and sigma_z against digitised Willis & Deardorff 1976 Fig. 2 (right); `peak_height_of_density`, W&D reader and data file. Unit tests and synthetic layout only, not run on real data | `6cb5226` |
 | 2026-11-19 | [2026-11-19_lbm-to-vtk-converters.md](2026-11-19_lbm-to-vtk-converters.md) | Branch `feature/lbm-to-vtk`: `tools/lbm_to_vtk` package (`python -m tools.lbm_to_vtk particles / slices / map`) converts particle `.bin`, legacy CSV planes and map sets to `.vtp` / `.vti` / `.pvd` for Prometech's vis_e2e on mdx; one writer module, readers are the existing `data_loaders`. Synthetic tests only (8), not run on real data or opened in vis_e2e | `3404736` `8226c87` |
+| 2026-11-27 | [2026-11-27_aij-case-h-comparison.md](2026-11-27_aij-case-h-comparison.md) | Branch `analysis/aij-caseh`: AIJ Case H wind-tunnel data (CSV copies), loader with model coordinates, AIJ normalisation, scores q/FAC2/FB/NMSE; `compare_aij_inflow` and `compare_aij_concentration` for run set `aij_caseh_wm` (LSM with the w_m fix vs the old `wm = str->u_m`); slab reader accepts decimal positions (60.8m). Synthetic data only, not run on real data | `6db0bf2` `d400eb1` `b0f9321` |
 
 ## Glossary
 
@@ -98,6 +99,11 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | vis_e2e | Prometech's browser-based viewer on the mdx cloud; opens only VTK formats (`.vtu .vti .vtp .vtm .pvd .vtkhdf`) |
 | mdx | The cloud platform where vis_e2e runs |
 | VTK files | `.vtp` = points or surfaces (particles, map), `.vti` = regular image (a slice plane) |
+| AIJ Case H | AIJ wind-tunnel benchmark: one building 1:1:2 (H = 64 m in our case), isothermal, tracer gas from a ground source 0.25 H behind it |
+| u_H, c/C0 | AIJ normalisation: u_H = approach wind at building height; c/C0 = c u_H H^2 / Q |
+| Plane mean | Average over the whole xy plane at one height (what the solver's `prof` files hold) |
+| q, FAC2, FB, NMSE | Validation scores: hit rate, share within a factor of two, fractional bias (> 0 model low), normalised mean square error |
+| w_m fix | LBM-city branch `mikael/lsm-wm-fix`: the particle LSM reads the vertical mean wind from `str->w_m` (running mean of w) instead of `str->u_m` (the mean of u, a bug that put about 0.5 U^2 into the resolved TKE k_GS and weakened the SGS model); the old line is `wm = str->u_m` in `src/Cal_Particle.cu` |
 
 ## Inspecting the changes
 
