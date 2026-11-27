@@ -37,3 +37,16 @@ sets:
     description: long convective run flat 2048x128x704 (4096 x 256 x 1408 m, 2400 s, sources x 8-248 m, dist seed 12345, SGS fix)
     runs:
       convective_long: flat_2048x128x704/20261030_scalar2_long   # lab PC D:/lbm_results (moved there 2026-11-02)
+
+  aij_caseh_wm:
+    description: >-
+      AIJ Case H (1:1:2 building, ground source 0.25H behind it), 640x352x192, 1 GPU, 2400 s, 1000 sources
+      released every 0.8 s from 1200 s; LSM with the w_m fix (LBM-city mikael/lsm-wm-fix) vs the old line
+      wm = str->u_m (separate folder). Kaka's laptop rclone mount Z: = TSUBAME /gs/bs/tga-lbmcity/mikael.
+    runs:
+      wm_fixed:
+        output: Z:/LBM-city/20261126_output_aij_caseh_640x352x192
+        particle_postprocess: Z:/LBM-city/20261126_particle_aij_caseh_640x352x192/postprocess/1500-3000_basic
+      wm_bug:
+        output: Z:/LBM-city-wmbug/20261126_output_aij_caseh_640x352x192_wmbug
+        particle_postprocess: Z:/LBM-city-wmbug/20261126_particle_aij_caseh_640x352x192_wmbug/postprocess/1500-3000_basic
