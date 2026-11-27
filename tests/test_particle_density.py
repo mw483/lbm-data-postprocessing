@@ -109,3 +109,14 @@ def test_release_rate_and_count_summary(window):
     assert s["trend_per_s"] == pytest.approx(2.0)
     assert s["trend_vs_rate"] == pytest.approx(1.0)
     assert s["residence_time_s"] == pytest.approx(3.0)
+
+
+def test_decimal_slab_names(tmp_path):
+    """Since LBM-city 552f83d the C++ names non-whole positions with decimals (60.8m), whole ones as before."""
+    from data_loaders.particle_postprocess import metres_label
+    (tmp_path / "xy_number_density_60.8m.csv").write_text("1,2\n3,4\n")
+    (tmp_path / "xy_number_density_64m.csv").write_text("0,0\n0,1\n")
+    assert list_density(tmp_path, "xy") == [60.8, 64.0]
+    assert read_density(tmp_path, "xy", 60.8)[1, 0] == 3
+    assert read_density(tmp_path, "xy", 64.0)[1, 1] == 1
+    assert [metres_label(v) for v in (3.2, 4.0, 4.16, 665.6, 352)] == ["3.2", "4", "4.16", "665.6", "352"]

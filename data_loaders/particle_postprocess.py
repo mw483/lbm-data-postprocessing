@@ -11,7 +11,9 @@ One run's particle_postprocess folder holds one subfolder per window, named "<st
   yz_number_density_<x>m.csv       nz rows x ny values      (slab x +- H_AVE/2)
 
 Density files are raw integer counts summed over every snapshot of the window (density.cpp: one ++ per
-particle per snapshot), on cells of dX; they are not normalised. Plane positions in the names are metres.
+particle per snapshot), on cells of dX; they are not normalised. Plane positions in the names are metres:
+a whole number as "64", otherwise with up to 2 decimals as "60.8" (LBM-city metres_label, since 2026-11-26;
+older runs wrote every position as a whole number).
 physics_core/particle_density.py turns them into concentrations.
 """
 import re
@@ -21,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 WINDOW_DIR = re.compile(r"^(?P<start>\d+)-(?P<end>\d+)_basic$")
-DENSITY_FILE = re.compile(r"^(?P<family>xy|xz|yz)_number_density_(?P<pos>\d+)m\.csv$")
+DENSITY_FILE = re.compile(r"^(?P<family>xy|xz|yz)_number_density_(?P<pos>\d+(?:\.\d+)?)m\.csv$")
 # Array axes (rows, columns) of each density family, as written by density.cpp output_density.
 DENSITY_AXES = {"xy": ("y", "x"), "xz": ("z", "x"), "yz": ("z", "y")}
 _SETTING = re.compile(r"^(?P<key>[A-Za-z_]+)(\[\d+\])?\s*=\s*(?P<value>.*)$")
@@ -114,19 +116,28 @@ def _int_row(line):
     return np.array([int(v) for v in line.rstrip(",").split(",") if v != ""], dtype=np.int64)
 
 
+def metres_label(v):
+    """Position as the C++ post-processing writes it in a file name: "64" for a whole number, else up to
+    2 decimals without trailing zeros ("60.8", "4.16"); same rule as LBM-city function.cpp metres_label."""
+    v = float(v)
+    if abs(v - round(v)) < 1e-3:
+        return str(int(round(v)))
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
 def list_density(window, family):
-    """Sorted plane positions [m] of one family ('xy', 'xz', 'yz') in a window folder."""
+    """Sorted plane positions [m] (floats) of one family ('xy', 'xz', 'yz') in a window folder."""
     out = []
     for p in Path(window).glob(f"{family}_number_density_*m.csv"):
         m = DENSITY_FILE.match(p.name)
         if m:
-            out.append(int(m["pos"]))
+            out.append(float(m["pos"]))
     return sorted(out)
 
 
 def read_density(window, family, position):
     """One density file -> 2D int array, axes DENSITY_AXES[family] (e.g. xy: [y, x])."""
-    path = Path(window) / f"{family}_number_density_{int(position)}m.csv"
+    path = Path(window) / f"{family}_number_density_{metres_label(position)}m.csv"
     if not path.exists():
         raise FileNotFoundError(f"[ERROR] no file {path}")
     return np.loadtxt(path, delimiter=",", dtype=np.int64, ndmin=2)
@@ -137,7 +148,7 @@ def read_xy_stack(window, heights=None):
 
     heights: the slab heights to read; default every xy file in the folder.
     """
-    heights = list_density(window, "xy") if heights is None else [int(h) for h in heights]
+    heights = list_density(window, "xy") if heights is None else [float(h) for h in heights]
     if not heights:
         raise FileNotFoundError(f"[ERROR] no xy_number_density files in {window}")
     return np.array(heights, dtype=float), np.stack([read_density(window, "xy", h) for h in heights])
