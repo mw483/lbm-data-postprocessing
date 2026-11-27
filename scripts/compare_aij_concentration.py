@@ -22,7 +22,11 @@ Units and sample: K = c u_H H^2 / Q, c = particles per m^3 per snapshot from the
 
 Run:  python scripts/compare_aij_concentration.py --set aij_caseh_wm
 Writes <figures>/<set>/aij_concentration/: aij_conc_points.csv, aij_conc_scores.csv, aij_conc_centreline.png,
-aij_conc_scatter.png, aij_conc_vertical.png, runs.yaml.
+aij_conc_scatter.png, aij_conc_vertical.png, aij_conc_ratio_map.png, runs.yaml.
+
+aij_conc_ratio_map.png: where the bias sits. Each AIJ point coloured by log10(model / tunnel) (both clipped
+  below at FAC2_THRESHOLD, so points where both are near zero are white), one panel per run and plane; red =
+  model too high, blue = too low, +-0.3 = factor two, colours saturate at a factor 10.
 """
 from pathlib import Path
 
@@ -40,6 +44,7 @@ from data_loaders.run_sets import parse_set_args, set_output_dir, write_manifest
 from physics_core.aij_normalise import aij_concentration, normalised_profile
 from physics_core.particle_density import concentration, slab_cell_volume
 from physics_core.validation_metrics import HAN2020_LIMITS, HANNA_CHANG_URBAN_LIMITS, passes, scores
+from plotting_core.aij_plots import plot_point_maps
 
 # =============================================================================
 # Settings
@@ -129,9 +134,20 @@ def main():
     plot_centreline(table, labels, out_dir / "aij_conc_centreline.png")
     plot_scatter(table, labels, out_dir / "aij_conc_scatter.png")
     plot_vertical(table, labels, out_dir / "aij_conc_vertical.png")
+    plot_point_maps(table, labels, [XZ_PLANE[0]] + list(XY_PLANES), log_ratio, out_dir / "aij_conc_ratio_map.png",
+                    limit=1.0, cbar_label=r"$\log_{10}$(model / tunnel) of $c/C_0$",
+                    title="AIJ Case H concentration: where the model is too high (red) or too low (blue); "
+                          "+-0.3 = factor 2")
     with pd.option_context("display.width", 160, "display.float_format", "{:.3f}".format):
         print(scores_df[["case", "plane", "n", "q", "FAC2", "FB", "NMSE"]].to_string(index=False))
     write_manifest(out_dir, set_name, runs, inputs=inputs)
+
+
+def log_ratio(table, label):
+    """log10(model / tunnel) of c/C0, both clipped below at FAC2_THRESHOLD (near-zero pairs give ~0)."""
+    obs = np.clip(table["c_C0"].to_numpy(float), FAC2_THRESHOLD, None)
+    mod = np.clip(table[label].to_numpy(float), FAC2_THRESHOLD, None)
+    return np.log10(mod / obs)
 
 
 def plot_centreline(table, labels, save):
