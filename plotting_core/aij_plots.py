@@ -18,7 +18,7 @@ PLANE_TITLES = {"y0": "y/H = 0 (vertical)", "z0.0625": "z/H = 0.0625", "z0.25": 
 
 def plot_point_maps(table, labels, planes, value, save, *, limit, cbar_label, title, cmap="RdBu_r"):
     """table: one row per point with plane, x_H, y_H, z_H; value(table, label) -> array aligned with table.
-    Colours are clipped to +-limit; NaN points are drawn as open grey circles."""
+    Colours are clipped to +-limit; NaN points are drawn as grey crosses."""
     fig, axes = plt.subplots(len(labels), len(planes), figsize=(3.6 * len(planes), 2.9 * len(labels)),
                              squeeze=False, constrained_layout=True)
     mappable = None
@@ -32,7 +32,7 @@ def plot_point_maps(table, labels, planes, value, save, *, limit, cbar_label, ti
             y = table.loc[sel, "z_H" if vertical else "y_H"].to_numpy()
             v = v_all[sel]
             ok = np.isfinite(v)
-            ax.scatter(x[~ok], y[~ok], s=14, facecolors="none", edgecolors="0.6", linewidths=0.8)
+            ax.scatter(x[~ok], y[~ok], s=14, marker="x", color="0.5", linewidths=0.8)
             mappable = ax.scatter(x[ok], y[ok], c=np.clip(v[ok], -limit, limit), s=18, cmap=cmap,
                                   vmin=-limit, vmax=limit, edgecolors="0.3", linewidths=0.3)
             by = BUILDING_Z if vertical else BUILDING_Y

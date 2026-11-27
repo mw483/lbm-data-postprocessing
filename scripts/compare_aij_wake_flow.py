@@ -195,7 +195,7 @@ def main():
                         out_dir / f"aij_wake_diff_{q}.png", limit=lim,
                         cbar_label=f"model - tunnel, {label_of[q]}",
                         title=f"AIJ Case H wake flow: model - wind tunnel ({T_START:.0f}-{T_END:.0f} s); "
-                              "red = model higher; open circles: no model value")
+                              "red = model higher; crosses: no model value")
     with pd.option_context("display.width", 160, "display.float_format", "{:.3f}".format):
         print(scores_df[["case", "plane", "quantity", "n", "q", "FAC2", "FB", "NMSE"]].to_string(index=False))
     write_manifest(out_dir, set_name, runs, inputs={k: wind_dir(paths, r) for k, r in runs.items()})
