@@ -235,3 +235,24 @@ def domain_profile(prof):
     """
     value_cols = [c for c in prof.columns if c not in ("rank", "rank_x", "rank_y", "rank_z")]
     return prof[value_cols].groupby("z", as_index=False).mean()
+
+
+def period_mean_profile(run_dir, t_start, t_end):
+    """Mean prof*.csv profile over the averaging windows that end in (t_start, t_end] [s] -> (DataFrame, times).
+
+    Each prof file is a time mean over one window of equal length (average_interval), so the plain mean of
+    the raw moments (U, UU, ...) over those windows is the raw moment over the whole period; take central
+    moments afterwards (physics_core.moments.profile_moments). Ranks are averaged first (domain_profile).
+    times: the window end times used. Raises when no window ends in the period.
+    """
+    frames, times = [], []
+    for step in list_steps(run_dir, "prof"):
+        dom = domain_profile(load_prof(run_dir, step))
+        t = float(dom["time"].iloc[0])
+        if t_start + 1e-6 < t <= t_end + 1e-3:
+            frames.append(dom)
+            times.append(t)
+    if not frames:
+        raise FileNotFoundError(f"[ERROR] no prof window of {run_dir} ends in ({t_start}, {t_end}] s")
+    mean = pd.concat(frames).groupby("z", as_index=False).mean()
+    return mean, times
