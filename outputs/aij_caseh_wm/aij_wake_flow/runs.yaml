@@ -1,0 +1,14 @@
+set: aij_caseh_wm
+runs:
+  wm_fixed:
+    output: Z:/LBM-city/20261126_output_aij_caseh_640x352x192
+    particle_postprocess: Z:/LBM-city/20261126_particle_aij_caseh_640x352x192/postprocess/1500-3000_basic
+  wm_bug:
+    output: Z:/LBM-city-wmbug/20261126_output_aij_caseh_640x352x192_wmbug
+    particle_postprocess: Z:/LBM-city-wmbug/20261126_particle_aij_caseh_640x352x192_wmbug/postprocess/1500-3000_basic
+inputs:
+  wm_fixed: Z:\LBM-city\20261126_output_aij_caseh_640x352x192
+  wm_bug: Z:\LBM-city-wmbug\20261126_output_aij_caseh_640x352x192_wmbug
+script: compare_aij_wake_flow.py
+written: '2026-11-27T15:04:58'
+repo_commit: fd30318

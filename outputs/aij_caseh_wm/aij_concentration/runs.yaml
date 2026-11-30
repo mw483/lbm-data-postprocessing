@@ -10,5 +10,5 @@ inputs:
   wm_fixed: Z:\LBM-city\20261126_particle_aij_caseh_640x352x192\postprocess\1500-3000_basic
   wm_bug: Z:\LBM-city-wmbug\20261126_particle_aij_caseh_640x352x192_wmbug\postprocess\1500-3000_basic
 script: compare_aij_concentration.py
-written: '2026-11-27T14:21:42'
-repo_commit: 4efb35e
+written: '2026-11-27T16:58:12'
+repo_commit: fd30318
