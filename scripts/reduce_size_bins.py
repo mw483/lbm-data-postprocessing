@@ -1,0 +1,78 @@
+"""
+Reduce the raw particle binaries of a gravity run (LBM-city flg_gravity = 1) to per-size-bin statistics.
+
+Purpose: compare the size bins (tracer, PM2.5, PM10, ...) of one run. The C++ basic post-processing and
+reduce_particle_bins.py add all bins together, so they cannot show a gravity effect.
+
+Runs where the binaries are (TSUBAME interactive node, or the PC through rclone); needs Python 3.9 and numpy:
+  cd lbm-data-postprocessing
+  python3 scripts/reduce_size_bins.py --bin-dir <..._particle_flat_128x128x128_gravity> \
+      --bins <LBM-city>/cases/flat_128x128x128_gravity/particle_position/particle_bins.txt \
+      --out <folder>/size_bins_reduced
+Defaults fit flat_128x128x128_gravity (release from output 1125, 256 m box, outputs 1250-1800).
+Writes <out>/size_bins.npz (physics_core/size_bin_stats.py accumulators + bin table + settings), a few MB.
+Then on the PC: python scripts/plot_size_bins.py --reduced <out>/size_bins.npz --out <figure folder>
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from data_loaders.particle_bin import find_ranks, load_step  # noqa: E402
+from physics_core.size_bin_stats import add_output, bin_lookup, bin_of, new_acc, read_bins_file  # noqa: E402
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--bin-dir", required=True, help="folder with index<r>-<n>.bin, position<r>-<n>.bin")
+    p.add_argument("--bins", required=True, help="particle_position/particle_bins.txt of the case")
+    p.add_argument("--out", required=True, help="output folder")
+    p.add_argument("--first", type=int, default=1250,
+                   help="first output read (default 1250 = 100 s after the first release, steady plume)")
+    p.add_argument("--last", type=int, default=1800, help="last output, included (default 1800)")
+    p.add_argument("--stride", type=int, default=1, help="read every this many outputs (default 1)")
+    p.add_argument("--release-start", type=int, default=1125, help="output of the first release (default 1125)")
+    p.add_argument("--dt-output", type=float, default=0.8, help="seconds per output (default 0.8)")
+    p.add_argument("--max-age", type=int, default=200, help="age bins in outputs (default 200 = 160 s)")
+    p.add_argument("--lx", type=float, default=256.0, help="domain length in x [m] (default 256)")
+    p.add_argument("--lz", type=float, default=256.0, help="domain height [m] (default 256)")
+    p.add_argument("--dx-x", type=float, default=8.0, help="x bin of the concentration map [m] (default 8)")
+    p.add_argument("--dz", type=float, default=1.0, help="z bin of the concentration map [m] (default 1)")
+    p.add_argument("--z-ground", type=float, default=2.0, help="near-ground layer for the time series [m]")
+    return p.parse_args()
+
+
+def main():
+    a = parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    id_div, rows = read_bins_file(a.bins)
+    lut = bin_lookup(rows)
+    outputs = [n for n in range(a.first, a.last + 1, a.stride) if find_ranks(a.bin_dir, n)]
+    if not outputs:
+        sys.exit("[ERROR] no index*-<n>.bin between %d and %d in %s" % (a.first, a.last, a.bin_dir))
+    missing = len(range(a.first, a.last + 1, a.stride)) - len(outputs)
+    if missing:
+        print("[WARNING] %d outputs missing, skipped" % missing)
+    acc = new_acc(len(rows), a.max_age, np.arange(0.0, a.lx + a.dx_x, a.dx_x), np.arange(0.0, a.lz + a.dz, a.dz),
+                  len(outputs))
+    t0 = time.time()
+    for i, n in enumerate(outputs):
+        d = load_step(a.bin_dir, n, fields=("index", "position"))
+        ids, pos = d["index"].astype(np.int64), d["position"].astype(np.float64)
+        b = bin_of(ids, lut, id_div)
+        age = n - (a.release_start + (ids % id_div - 1))
+        add_output(acc, i, n, b, age, pos[:, 0], pos[:, 2], a.z_ground)
+        if i % 50 == 0:
+            print("output %d: %d particles, %.0f s" % (n, ids.size, time.time() - t0), flush=True)
+    meta = dict(vars(a), id_div=id_div, n_outputs_read=len(outputs))
+    np.savez_compressed(os.path.join(a.out, "size_bins.npz"), bins_json=json.dumps(rows), meta_json=json.dumps(meta),
+                        **{k: v for k, v in acc.items() if isinstance(v, np.ndarray)})
+    print("wrote %s (%d outputs, %.0f s)" % (os.path.join(a.out, "size_bins.npz"), len(outputs), time.time() - t0))
+
+
+if __name__ == "__main__":
+    main()
