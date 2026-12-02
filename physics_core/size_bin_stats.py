@@ -30,6 +30,7 @@ def read_bins_file(path):
             rows.append({"k_first": int(s[0]), "k_last": int(s[1]), "v_set": float(s[2]),
                          "d_um": float(s[3]) if len(s) > 3 else float("nan"),
                          "rho": float(s[4]) if len(s) > 4 else float("nan"),
+                         "weight_ug": float(s[7]) if len(s) > 8 else float("nan"),
                          "name": s[-1] if len(s) > 7 else "bin%d" % len(rows)})
     if n is None or len(rows) != n:
         raise ValueError("%s: header says %s bins, found %d" % (path, n, len(rows)))
@@ -77,6 +78,28 @@ def add_output(acc, i_out, output, b, age, x, z, z_ground):
     acc["series_count"][i_out] = np.bincount(b[ok], minlength=nb)[:nb]
     g = ok & (z < z_ground)
     acc["series_ground"][i_out] = np.bincount(b[g], minlength=nb)[:nb]
+
+
+def fall_speed(age_count, age_z, age_z2, dt_output, t_fit, min_count=1000):
+    """Effective settling speed [m/s] of each bin from the mean-height gap to bin 0 (tracer):
+    minus the least-squares slope (through the origin) of mean z(bin) - mean z(tracer) against age over
+    0 < age <= t_fit [s]. Before particles reach the ground this equals v_s (still-air expectation).
+    Returns (speed, standard error); the error treats the two bins and the ages as independent samples
+    (sigma_z / sqrt(n) per age), a rough guide only: the bins share the flow and particles are counted at many
+    outputs, which work in opposite directions. nan where fewer than 3 ages have >= min_count in both bins."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        m = age_z / age_count
+        var_mean = np.maximum(age_z2 / age_count - m ** 2, 0.0) / age_count
+    t = np.arange(age_count.shape[1]) * dt_output
+    out, se = np.full(age_count.shape[0], np.nan), np.full(age_count.shape[0], np.nan)
+    for i in range(age_count.shape[0]):
+        ok = (t > 0) & (t <= t_fit) & (age_count[i] >= min_count) & (age_count[0] >= min_count)
+        if ok.sum() >= 3:
+            g = m[i, ok] - m[0, ok]
+            st2 = (t[ok] ** 2).sum()
+            out[i] = -(t[ok] * g).sum() / st2
+            se[i] = np.sqrt((t[ok] ** 2 * (var_mean[i, ok] + var_mean[0, ok])).sum()) / st2
+    return out, se
 
 
 def age_profile(acc):

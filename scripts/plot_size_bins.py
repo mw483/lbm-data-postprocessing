@@ -11,6 +11,7 @@ Figures (see the captions in each function):
   size_bins_height_vs_age.png   mean particle height against time since release, and the difference from the tracer
   size_bins_profiles.png        vertical concentration profiles (crosswind and along-wind averaged) and ratio to tracer
   size_bins_ground_vs_x.png     near-ground concentration along the wind and ratio to tracer
+  size_bins_sensitivity.png     measured fall speed and near-ground ratio against v_s, all bins (needs >= 2 settling bins)
   size_bins_summary.csv         per bin: settling speed, particles in the box, near-ground count, ratios, errors
 """
 import argparse
@@ -25,9 +26,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from physics_core.size_bin_stats import age_profile, block_means, block_ratio_to_first  # noqa: E402
+from physics_core.size_bin_stats import age_profile, block_means, block_ratio_to_first, fall_speed  # noqa: E402
 
-COLORS = ["#222222", "#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2"]
+COLORS = ["#222222", "#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf",
+          "#bcbd22", "#7f7f7f", "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5"]  # tracer first, up to 16 bins
 
 
 def load(path):
@@ -131,9 +133,47 @@ def plot_ground_vs_x(d, out, z_ground):
     plt.close(fig)
 
 
-def write_summary(d, out, n_blocks):
+def plot_sensitivity(d, out, n_blocks, t_fit, min_count):
+    """What: for every bin against its settling speed v_s (log axis): (top) the fall speed measured from the run
+    (slope of the mean-height gap to the tracer over the first t_fit seconds, before most particles reach the ground)
+    and (bottom) the near-ground concentration relative to the tracer. Circles: rho = 1000 (diameter sweep);
+    squares: other densities (density sweep). Why: a sensitivity analysis; once v_s is known, d and rho should
+    not matter separately, so all bins should fall on one curve. Reference: top, the 1:1 line (Stokes + slip, the
+    model's own input; a code check); bottom, no reference [no reference]. Errors: 5 time blocks (bottom)."""
+    rows = [r for r in d["bins"]]
+    vs = np.array([r["v_set"] for r in rows])
+    rho = np.array([r["rho"] for r in rows])
+    meas, meas_se = fall_speed(d["age_count"], d["age_z"], d["age_z2"], d["meta"]["dt_output"], t_fit, min_count)
+    rg, rg_se = block_ratio_to_first(d["series_ground"], n_blocks)
+    s = vs > 0
+    if s.sum() < 2:
+        return None
+    fig, ax = plt.subplots(2, 1, figsize=(7, 8), sharex=True)
+    for i in np.where(s)[0]:
+        mk = "o" if abs(rho[i] - 1000.0) < 1e-6 else "s"
+        ax[0].errorbar(vs[i], meas[i], yerr=meas_se[i], fmt=mk, color=COLORS[i], capsize=3, label=rows[i]["name"])
+        ax[1].errorbar(vs[i], rg[i], yerr=rg_se[i], fmt=mk, color=COLORS[i], capsize=3, label=rows[i]["name"])
+    lim = [vs[s].min() / 2, vs[s].max() * 2]
+    ax[0].plot(lim, lim, "k--", lw=0.8, label="1:1 (Stokes input)")
+    ax[0].set_xscale("log")
+    ax[0].set_yscale("symlog", linthresh=1e-4)
+    ax[0].set_ylabel("measured fall speed (first %g s) [m/s]" % t_fit)
+    ax[0].legend(fontsize=7, ncol=2)
+    ax[1].axhline(1, color="k", lw=0.5)
+    ax[1].set_ylabel("near-ground conc. / tracer")
+    ax[1].set_xlabel("settling speed v_s [m/s]")
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "size_bins_sensitivity.png"), dpi=150)
+    plt.close(fig)
+    return meas, meas_se
+
+
+def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None):
     """Per bin, mean over the outputs read with block standard errors (n_blocks consecutive blocks):
-    particles in the box, particles below z_ground, both as ratio to the tracer, and the mean height."""
+    particles in the box, particles below the reducer's z_ground, both as ratio to the tracer, the mean height,
+    the measured fall speed, and the near-ground concentration in particles/m^3 and, with a super-particle
+    weight (weight_ug), in ug/m^3."""
+    meta = d["meta"]
     tot, tot_se = block_means(d["series_count"], n_blocks)
     gr, gr_se = block_means(d["series_ground"], n_blocks)
     rg, rg_se = block_ratio_to_first(d["series_ground"], n_blocks)
@@ -141,14 +181,22 @@ def write_summary(d, out, n_blocks):
     zc = 0.5 * (ze[1:] + ze[:-1])
     pz = d["xz_count"].sum(axis=1)
     zmean = (pz * zc).sum(axis=1) / np.maximum(pz.sum(axis=1), 1)
+    vol_ground = meta["lx"] * meta["ly"] * z_ground_m
     path = os.path.join(out, "size_bins_summary.csv")
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["bin", "d_um", "v_set_m_s", "particles_in_box", "se", "near_ground", "se",
-                    "near_ground_ratio_to_tracer", "se", "mean_z_m"])
+        w.writerow(["bin", "d_um", "rho", "v_set_m_s", "fall_speed_measured_m_s", "se", "particles_in_box", "se",
+                    "near_ground", "se", "near_ground_ratio_to_tracer", "se", "mean_z_m",
+                    "near_ground_per_m3", "weight_ug", "near_ground_ug_m3"])
         for i, r in enumerate(d["bins"]):
-            w.writerow([r["name"], r["d_um"], "%.3e" % r["v_set"], "%.0f" % tot[i], "%.0f" % tot_se[i],
-                        "%.0f" % gr[i], "%.0f" % gr_se[i], "%.4f" % rg[i], "%.4f" % rg_se[i], "%.3f" % zmean[i]])
+            c = gr[i] / vol_ground
+            wt = r.get("weight_ug", float("nan"))
+            w.writerow([r["name"], r["d_um"], r["rho"], "%.3e" % r["v_set"],
+                        "%.3e" % (meas[i] if meas is not None else float("nan")),
+                        "%.1e" % (meas_se[i] if meas_se is not None else float("nan")),
+                        "%.0f" % tot[i], "%.0f" % tot_se[i], "%.0f" % gr[i], "%.0f" % gr_se[i],
+                        "%.4f" % rg[i], "%.4f" % rg_se[i], "%.3f" % zmean[i],
+                        "%.4e" % c, "%.4e" % wt, "%.4e" % (c * wt)])
     return path
 
 
@@ -161,6 +209,8 @@ def main():
     p.add_argument("--z-ground", type=float, default=2.0, help="near-ground layer [m] (default 2 = one cell)")
     p.add_argument("--min-count", type=int, default=1000, help="ages with fewer particles are not plotted")
     p.add_argument("--blocks", type=int, default=5, help="blocks for the standard errors (default 5)")
+    p.add_argument("--t-fit", type=float, default=15.0,
+                   help="ages [s] for the measured fall speed, before particles reach the ground (default 15)")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     d = load(a.reduced)
@@ -168,7 +218,8 @@ def main():
     plot_height_vs_age(d, a.out, a.min_count)
     plot_profiles(d, a.out, a.zmax)
     plot_ground_vs_x(d, a.out, a.z_ground)
-    print("wrote figures and", write_summary(d, a.out, a.blocks))
+    meas = plot_sensitivity(d, a.out, a.blocks, a.t_fit, a.min_count) or (None, None)
+    print("wrote figures and", write_summary(d, a.out, a.blocks, d["meta"]["z_ground"], *meas))
 
 
 if __name__ == "__main__":
