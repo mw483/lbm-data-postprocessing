@@ -33,6 +33,8 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-11-17 | [2026-11-17_plume-height-references.md](2026-11-17_plume-height-references.md) | Branch `analysis/scalar2-outputs`: dispersion figures compare like with like: model height of the concentration maximum against Stull eq. 19.32 (left), model mean height and sigma_z against digitised Willis & Deardorff 1976 Fig. 2 (right); `peak_height_of_density`, W&D reader and data file. Unit tests and synthetic layout only, not run on real data | `6cb5226` |
 | 2026-11-19 | [2026-11-19_lbm-to-vtk-converters.md](2026-11-19_lbm-to-vtk-converters.md) | Branch `feature/lbm-to-vtk`: `tools/lbm_to_vtk` package (`python -m tools.lbm_to_vtk particles / slices / map`) converts particle `.bin`, legacy CSV planes and map sets to `.vtp` / `.vti` / `.pvd` for Prometech's vis_e2e on mdx; one writer module, readers are the existing `data_loaders`. Synthetic tests only (8), not run on real data or opened in vis_e2e | `3404736` `8226c87` |
 | 2026-12-01 | [2026-12-01_size-bin-comparison.md](2026-12-01_size-bin-comparison.md) | Branch `analysis/size-bins`: reducer (`scripts/reduce_size_bins.py`, numpy-only, TSUBAME) and plots (`scripts/plot_size_bins.py`) that compare the size bins (tracer, PM2.5, PM10, 30 um) of the gravity test `flat_128x128x128_gravity`; block standard errors, `-v_s t` reference. Synthetic binaries only, not run on real data | `f8d5d20` |
+| 2026-12-02 | [2026-12-02_size-bin-sensitivity.md](2026-12-02_size-bin-sensitivity.md) | Branch `analysis/size-bins`: sensitivity figure `size_bins_sensitivity.png` (measured fall speed vs the 1:1 Stokes input, near-ground ratio vs v_s), `fall_speed()` fit of the mean-height gap over the first 15 s, super-particle `weight_ug` read from `particle_bins.txt`, new summary CSV columns (rho, measured speed, particles/m3, ug/m3). Synthetic binaries only, not run on real data | `e165128` |
+| 2026-12-03 | [2026-12-03_size-bins-deposition.md](2026-12-03_size-bins-deposition.md) | Branch `analysis/size-bins`: reads LBM-city deposit files (`flg_ground` 1 absorb, 2 deposition velocity), `size_bins_deposition.png` with deposits along x and measured deposition velocity vs input and perfect-sink limit, `v_dep` column in the bins file, new summary columns. Synthetic data only, not run on real data; Zhang 2001 / Emerson 2020 reference [U] | `5874897`, `529ffd5` |
 
 ## Glossary
 
@@ -95,6 +97,12 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | Height of maximum | Height / z_i where the concentration of a row is largest (after a 3-bin running mean); what Stull eq. 19.32 gives. Not the mean height |
 | Mean particle height | Concentration-weighted mean z / z_i; what W&D 1976 Fig. 2 shows |
 | l/z_i | Horizontal distance between the tank sidewalls over z_i in W&D 1976 (cases 1.9 and 4.0) |
+| Super-particle weight | `weight_ug` in `particle_bins.txt`: ug of real particles one simulated particle of that bin stands for; multiplied by particles/m3 gives ug/m3 |
+| Measured fall speed | Minus the slope of (mean height of a bin minus mean height of the tracer) against age over the first `--t-fit` seconds; compared with the Stokes input v_s |
+| `flg_ground` | LBM-city ground condition for particles: 1 = absorb (perfect sink), 2 = deposition velocity `v_dep`; both write `deposit<rank>-<n>.bin` |
+| Deposit file | `deposit<rank>-<n>.bin`: uint32 byte count, then records int32 ID, float32 x, float32 y, int32 LBM step, one per particle that reached the ground |
+| Measured deposition velocity | Deposits per second x h / particles below h (h = `z_ground` = dx); compared with the input `v_dep` and the perfect-sink limit |
+| Perfect-sink limit | `v_s + kappa u*/ln(z_ref/z0)`, kappa 0.4, z_ref = dx/2: the largest deposition velocity when the surface takes up every particle (no surface resistance) |
 | `.pvd` | ParaView collection file: a list of VTK files with a time each, so a viewer shows them as a time series. Paths inside are relative |
 | vis_e2e | Prometech's browser-based viewer on the mdx cloud; opens only VTK formats (`.vtu .vti .vtp .vtm .pvd .vtkhdf`) |
 | mdx | The cloud platform where vis_e2e runs |
