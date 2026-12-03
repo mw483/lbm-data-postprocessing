@@ -16,25 +16,74 @@ import numpy as np
 ID_BASE = 10000
 
 
+# column name in the "# k_first k_last ..." header line of particle_bins.txt -> key in the bin dicts
+_COLUMN_KEYS = {"k_first": "k_first", "k_last": "k_last", "v_set[m/s]": "v_set", "v_dep[m/s]": "v_dep",
+                "d[um]": "d_um", "d_ae[um]": "d_um", "rho_p[kg/m3]": "rho", "tau_p[s]": "tau_p", "Re_p": "re_p",
+                "weight_ug": "weight_ug", "name": "name"}
+# files written before the column header named every column (2026-11-30 / 2026-12-02 layouts)
+_OLD_LAYOUTS = {8: ["k_first", "k_last", "v_set", "d_um", "rho", "tau_p", "re_p", "name"],
+                9: ["k_first", "k_last", "v_set", "d_um", "rho", "tau_p", "re_p", "weight_ug", "name"]}
+
+
 def read_bins_file(path):
-    """particle_bins.txt -> (id_div, list of dicts {k_first, k_last, v_set, d_um, rho, name})."""
-    rows, id_div, n = [], None, None
+    """particle_bins.txt -> (id_div, list of dicts with k_first, k_last, v_set, v_dep, d_um, rho, weight_ug, name).
+    Columns are taken from the "# k_first k_last ..." header line (LBM-city tools/lbmcase); older files without
+    v_dep are read by their column count. Missing values are nan (v_dep 0)."""
+    rows, id_div, n, keys = [], None, None, None
     with open(path) as f:
         for line in f:
             s = line.split()
-            if not s or s[0].startswith("#"):
+            if not s:
+                continue
+            if s[0] == "#" and len(s) > 1 and s[1] == "k_first":
+                keys = [_COLUMN_KEYS.get(c, c) for c in s[1:]]
+                continue
+            if s[0].startswith("#"):
                 continue
             if n is None:
                 n, id_div = int(s[0]), int(s[1])
                 continue
-            rows.append({"k_first": int(s[0]), "k_last": int(s[1]), "v_set": float(s[2]),
-                         "d_um": float(s[3]) if len(s) > 3 else float("nan"),
-                         "rho": float(s[4]) if len(s) > 4 else float("nan"),
-                         "weight_ug": float(s[7]) if len(s) > 8 else float("nan"),
-                         "name": s[-1] if len(s) > 7 else "bin%d" % len(rows)})
+            cols = keys if keys and len(keys) == len(s) else _OLD_LAYOUTS.get(len(s))
+            if cols is None:
+                raise ValueError("%s: cannot read bin line %r" % (path, line.strip()))
+            r = {"v_dep": 0.0, "d_um": float("nan"), "rho": float("nan"), "weight_ug": float("nan")}
+            for key, val in zip(cols, s):
+                r[key] = val if key == "name" else (int(val) if key in ("k_first", "k_last") else float(val))
+            rows.append(r)
     if n is None or len(rows) != n:
         raise ValueError("%s: header says %s bins, found %d" % (path, n, len(rows)))
     return id_div, rows
+
+
+# deposit<rank>-<output>.bin (LBM-city flg_ground = 1, 2): uint32 byte count, then these records
+DEPOSIT_DTYPE = np.dtype([("id", "<i4"), ("x", "<f4"), ("y", "<f4"), ("step", "<i4")])
+
+
+def read_deposits(path):
+    """Records of one deposit file (ID, x, y [m], LBM step), checked against the byte-count header."""
+    with open(path, "rb") as f:
+        size = int(np.fromfile(f, dtype=np.uint32, count=1)[0])
+        rec = np.fromfile(f, dtype=DEPOSIT_DTYPE)
+    if rec.nbytes != size:
+        raise ValueError("%s: header says %d bytes, file holds %d" % (path, size, rec.nbytes))
+    return rec
+
+
+def new_deposit_acc(n_bins, n_outputs, x_edges, max_age):
+    return {"dep_series": np.zeros((n_outputs, n_bins)),
+            "dep_x": np.zeros((n_bins, len(x_edges) - 1)),
+            "dep_age": np.zeros((n_bins, max_age))}
+
+
+def add_deposits(acc, i_out, b, x, age, x_edges):
+    """Deposits written at one output: bin b, x [m], age at deposition [outputs] (b = -1 ignored)."""
+    nb, na = acc["dep_age"].shape
+    ok = b >= 0
+    acc["dep_series"][i_out] = np.bincount(b[ok], minlength=nb)[:nb]
+    h, _, _ = np.histogram2d(b[ok], x[ok], bins=[np.arange(nb + 1) - 0.5, x_edges])
+    acc["dep_x"] += h
+    a = ok & (age >= 0) & (age < na)
+    acc["dep_age"] += np.bincount(b[a] * na + age[a], minlength=nb * na).reshape(nb, na)
 
 
 def bin_lookup(rows):

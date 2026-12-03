@@ -11,6 +11,7 @@ Figures (see the captions in each function):
   size_bins_height_vs_age.png   mean particle height against time since release, and the difference from the tracer
   size_bins_profiles.png        vertical concentration profiles (crosswind and along-wind averaged) and ratio to tracer
   size_bins_ground_vs_x.png     near-ground concentration along the wind and ratio to tracer
+  size_bins_deposition.png      deposits along x and measured deposition velocity (runs with deposit files)
   size_bins_sensitivity.png     measured fall speed and near-ground ratio against v_s, all bins (needs >= 2 settling bins)
   size_bins_summary.csv         per bin: settling speed, particles in the box, near-ground count, ratios, errors
 """
@@ -168,7 +169,65 @@ def plot_sensitivity(d, out, n_blocks, t_fit, min_count):
     return meas, meas_se
 
 
-def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None):
+def effective_vdep(d, n_blocks):
+    """Measured deposition velocity per bin [m/s]: deposition flux / concentration in the deposition layer
+    = (deposits per second) x h / (particles below h), h = the reducer's z_ground (= dx); mean and standard error
+    over n_blocks time blocks (ratio of block means). nan without deposit data."""
+    if "dep_series" not in d:
+        nb = len(d["bins"])
+        return np.full(nb, np.nan), np.full(nb, np.nan)
+    from physics_core.size_bin_stats import blocks_of
+    h, dt_out = d["meta"]["z_ground"], d["meta"]["dt_output"] * d["meta"].get("stride", 1)
+    dep_b, gr_b = blocks_of(d["dep_series"], n_blocks), blocks_of(d["series_ground"], n_blocks)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        v = dep_b / dt_out * h / gr_b
+    return v.mean(axis=0), v.std(axis=0, ddof=1) / np.sqrt(n_blocks)
+
+
+def aero_limit(v_s, u_star, z0, z_ref):
+    """v_s + kappa u* / ln(z_ref / z0): the largest deposition velocity a perfect sink allows (R_s = 0)."""
+    return v_s + 0.4 * u_star / np.log(z_ref / z0)
+
+
+def plot_deposition(d, out, n_blocks, u_star, z0):
+    """What: (top) where particles reach the ground: deposits per metre of x per released particle, per bin;
+    (bottom) the measured deposition velocity (flux / near-ground concentration) per bin against the input v_dep
+    (flg_ground = 2) and the perfect-sink limit v_s + kappa u*/ln(z_ref/z0) (flg_ground = 1).
+    Why: the deposition test asked by the professor; the bottom panel is a code check (mode 2 must return its input)
+    and a theory comparison (mode 1 should approach the aerodynamic limit; z_ref = dx/2, neutral log law [assumption]).
+    Reference: Zhang et al. 2001 with Emerson et al. 2020 coefficients (as in GEOS-Chem drydep_mod.F90) for v_dep.
+    Units: m^-1 per released particle; m/s. Errors: n_blocks time blocks."""
+    if "dep_series" not in d:
+        return
+    meta, rows = d["meta"], d["bins"]
+    xe = d["x_edges"]
+    xc = 0.5 * (xe[1:] + xe[:-1])
+    released = meta["n_outputs_read"] * (rows[0]["k_last"] - rows[0]["k_first"] + 1)  # per bin, outputs read
+    v_eff, v_se = effective_vdep(d, n_blocks)
+    fig, ax = plt.subplots(2, 1, figsize=(7, 8))
+    for i, r in enumerate(rows):
+        ax[0].plot(xc, d["dep_x"][i] / (xe[1] - xe[0]) / released, color=COLORS[i], label=label(r))
+    ax[0].set_xlabel("x where deposited [m] (sources at 8-20 m)")
+    ax[0].set_ylabel("deposits per m per released particle")
+    ax[0].legend(fontsize=8)
+    idx = np.arange(len(rows))
+    ax[1].bar(idx - 0.2, v_eff, 0.4, yerr=v_se, color=[COLORS[i] for i in idx], capsize=3, label="measured")
+    ax[1].bar(idx + 0.2, [r.get("v_dep", 0.0) for r in rows], 0.4, color="none", edgecolor="k",
+              label="input v_dep (flg_ground 2)")
+    if u_star:
+        lim = [aero_limit(r["v_set"], u_star, z0, meta["z_ground"] / 2) for r in rows]
+        ax[1].scatter(idx, lim, marker="_", s=400, color="r", zorder=3, label="perfect-sink limit v_s + 1/R_a")
+    ax[1].set_xticks(idx)
+    ax[1].set_xticklabels([r["name"] for r in rows], rotation=30, fontsize=8)
+    ax[1].set_yscale("symlog", linthresh=1e-4)
+    ax[1].set_ylabel("deposition velocity [m/s]")
+    ax[1].legend(fontsize=8, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "size_bins_deposition.png"), dpi=150)
+    plt.close(fig)
+
+
+def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None, u_star=None, z0=None):
     """Per bin, mean over the outputs read with block standard errors (n_blocks consecutive blocks):
     particles in the box, particles below the reducer's z_ground, both as ratio to the tracer, the mean height,
     the measured fall speed, and the near-ground concentration in particles/m^3 and, with a super-particle
@@ -187,7 +246,10 @@ def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None):
         w = csv.writer(f)
         w.writerow(["bin", "d_um", "rho", "v_set_m_s", "fall_speed_measured_m_s", "se", "particles_in_box", "se",
                     "near_ground", "se", "near_ground_ratio_to_tracer", "se", "mean_z_m",
-                    "near_ground_per_m3", "weight_ug", "near_ground_ug_m3"])
+                    "near_ground_per_m3", "weight_ug", "near_ground_ug_m3",
+                    "deposits_per_output", "v_dep_measured_m_s", "se", "v_dep_input_m_s", "perfect_sink_limit_m_s"])
+        v_eff, v_se = effective_vdep(d, n_blocks)
+        dep_mean = d["dep_series"].mean(axis=0) if "dep_series" in d else np.full(len(d["bins"]), np.nan)
         for i, r in enumerate(d["bins"]):
             c = gr[i] / vol_ground
             wt = r.get("weight_ug", float("nan"))
@@ -196,7 +258,9 @@ def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None):
                         "%.1e" % (meas_se[i] if meas_se is not None else float("nan")),
                         "%.0f" % tot[i], "%.0f" % tot_se[i], "%.0f" % gr[i], "%.0f" % gr_se[i],
                         "%.4f" % rg[i], "%.4f" % rg_se[i], "%.3f" % zmean[i],
-                        "%.4e" % c, "%.4e" % wt, "%.4e" % (c * wt)])
+                        "%.4e" % c, "%.4e" % wt, "%.4e" % (c * wt), "%.1f" % dep_mean[i], "%.3e" % v_eff[i],
+                        "%.1e" % v_se[i], "%.3e" % r.get("v_dep", 0.0),
+                        "%.3e" % (aero_limit(r["v_set"], u_star, z0, z_ground_m / 2) if u_star else float("nan"))])
     return path
 
 
@@ -211,6 +275,9 @@ def main():
     p.add_argument("--blocks", type=int, default=5, help="blocks for the standard errors (default 5)")
     p.add_argument("--t-fit", type=float, default=15.0,
                    help="ages [s] for the measured fall speed, before particles reach the ground (default 15)")
+    p.add_argument("--u-star", type=float, default=None,
+                   help="friction velocity [m/s] for the perfect-sink limit (deposition runs; e.g. 0.22)")
+    p.add_argument("--z0", type=float, default=0.01, help="roughness length [m] for that limit (default 0.01)")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     d = load(a.reduced)
@@ -219,7 +286,8 @@ def main():
     plot_profiles(d, a.out, a.zmax)
     plot_ground_vs_x(d, a.out, a.z_ground)
     meas = plot_sensitivity(d, a.out, a.blocks, a.t_fit, a.min_count) or (None, None)
-    print("wrote figures and", write_summary(d, a.out, a.blocks, d["meta"]["z_ground"], *meas))
+    plot_deposition(d, a.out, a.blocks, a.u_star, a.z0)
+    print("wrote figures and", write_summary(d, a.out, a.blocks, d["meta"]["z_ground"], *meas, u_star=a.u_star, z0=a.z0))
 
 
 if __name__ == "__main__":
