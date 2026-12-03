@@ -202,7 +202,7 @@ def plot_deposition(d, out, n_blocks, u_star, z0):
     meta, rows = d["meta"], d["bins"]
     xe = d["x_edges"]
     xc = 0.5 * (xe[1:] + xe[:-1])
-    released = meta["n_outputs_read"] * (rows[0]["k_last"] - rows[0]["k_first"] + 1)  # per bin, outputs read
+    released = meta["n_outputs_read"] * meta.get("stride", 1) * (rows[0]["k_last"] - rows[0]["k_first"] + 1)  # per bin: sources x one release per output
     v_eff, v_se = effective_vdep(d, n_blocks)
     fig, ax = plt.subplots(2, 1, figsize=(7, 8))
     for i, r in enumerate(rows):
