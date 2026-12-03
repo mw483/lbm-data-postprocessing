@@ -1,6 +1,6 @@
 # Size bins: deposit files and measured deposition velocity (2026-12-03)
 
-**Commits**: `5874897`, `529ffd5` (released count includes `--stride`) (range `4f11032..5874897`, branch `analysis/size-bins`)
+**Commits**: `5874897`, `529ffd5` (released count includes `--stride`) (range `4f11032..529ffd5`, branch `analysis/size-bins`)
 
 **Goal**: Read the ground-deposit output of LBM-city and compare the two ground modes with a theory number. LBM-city has a new ground condition `flg_ground` (1 = absorb, 2 = deposition velocity). The professor asked to test dry deposition instead of reflection. kaka wants both modes compared with a theory value. Extends [2026-12-01_size-bin-comparison.md](2026-12-01_size-bin-comparison.md) and [2026-12-02_size-bin-sensitivity.md](2026-12-02_size-bin-sensitivity.md).
 
