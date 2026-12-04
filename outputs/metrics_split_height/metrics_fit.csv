@@ -1,0 +1,4 @@
+run,deposit_files,slope_s_per_m,slope_se,chi2_dof,v_star_m_s,tracer_mean_z_m,z1_m,theory_slope_s_per_m,implied_z2_m,detect_fall_m_s,detect_ratio,detect_vs_from_ratio_m_s,note,u_star_m_s
+gravity,False,31.59,0.7797,2.404,0.03165,11.57,1,29.3,14.01,0.0003158,0.064,0.001963,,0.2089
+sens,False,32.14,1.093,4.15,0.03112,11.57,1,29.3,14.66,0.0003159,0.04097,0.001249,,0.2089
+vd,True,9.914,2.836,22.63,0.1009,11.56,1,29.3,2.29,0.0003159,0.03078,0.003058,deposition run: enhancement fit not meaningful,0.2089
