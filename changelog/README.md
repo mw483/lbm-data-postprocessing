@@ -35,6 +35,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-12-01 | [2026-12-01_size-bin-comparison.md](2026-12-01_size-bin-comparison.md) | Branch `analysis/size-bins`: reducer (`scripts/reduce_size_bins.py`, numpy-only, TSUBAME) and plots (`scripts/plot_size_bins.py`) that compare the size bins (tracer, PM2.5, PM10, 30 um) of the gravity test `flat_128x128x128_gravity`; block standard errors, `-v_s t` reference. Synthetic binaries only, not run on real data | `f8d5d20` |
 | 2026-12-02 | [2026-12-02_size-bin-sensitivity.md](2026-12-02_size-bin-sensitivity.md) | Branch `analysis/size-bins`: sensitivity figure `size_bins_sensitivity.png` (measured fall speed vs the 1:1 Stokes input, near-ground ratio vs v_s), `fall_speed()` fit of the mean-height gap over the first 15 s, super-particle `weight_ug` read from `particle_bins.txt`, new summary CSV columns (rho, measured speed, particles/m3, ug/m3). Synthetic binaries only, not run on real data | `e165128` |
 | 2026-12-03 | [2026-12-03_size-bins-deposition.md](2026-12-03_size-bins-deposition.md) | Branch `analysis/size-bins`: reads LBM-city deposit files (`flg_ground` 1 absorb, 2 deposition velocity), `size_bins_deposition.png` with deposits along x and measured deposition velocity vs input and perfect-sink limit, `v_dep` column in the bins file, new summary columns. Synthetic data only, not run on real data; Zhang 2001 / Emerson 2020 reference [U] | `5874897`, `529ffd5` |
+| 2026-12-04 | [2026-12-04_compare-size-bins.md](2026-12-04_compare-size-bins.md) | Branch `analysis/size-bins`: new `scripts/compare_size_bins.py` puts 2 to 4 size-bin runs (reflect, absorb, dry deposition) in one set of figures (colour = bin, line style = run): near-ground concentration along x, airborne fraction vs age (new statistic), mean height vs age, deposition velocity, summary CSV. Synthetic runs only, not run on real data; absorb run must be rerun first | `f3ee6f2` |
 
 ## Glossary
 
@@ -103,6 +104,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | Deposit file | `deposit<rank>-<n>.bin`: uint32 byte count, then records int32 ID, float32 x, float32 y, int32 LBM step, one per particle that reached the ground |
 | Measured deposition velocity | Deposits per second x h / particles below h (h = `z_ground` = dx); compared with the input `v_dep` and the perfect-sink limit |
 | Perfect-sink limit | `v_s + kappa u*/ln(z_ref/z0)`, kappa 0.4, z_ref = dx/2: the largest deposition velocity when the surface takes up every particle (no surface resistance) |
+| Airborne fraction | Particles of a bin still in the box at an age / released particles that can have that age (sources per bin x (output, release) pairs). Ratio to the reflecting run isolates ground removal |
 | `.pvd` | ParaView collection file: a list of VTK files with a time each, so a viewer shows them as a time series. Paths inside are relative |
 | vis_e2e | Prometech's browser-based viewer on the mdx cloud; opens only VTK formats (`.vtu .vti .vtp .vtm .pvd .vtkhdf`) |
 | mdx | The cloud platform where vis_e2e runs |
