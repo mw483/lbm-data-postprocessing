@@ -120,6 +120,43 @@ def split_by_source_height(rows, position_file):
     return new, lut
 
 
+def tracer_index(rows, i):
+    """Index of the tracer (v_set = 0) bin that bin i is compared with: the tracer of the same release height when
+    the bins were split (split_by_source_height), else the first tracer; None if there is no tracer."""
+    z = rows[i].get("z_source")
+    tr = [j for j, r in enumerate(rows) if r["v_set"] == 0]
+    same = [j for j in tr if rows[j].get("z_source") == z]
+    return (same or tr or [None])[0]
+
+
+def ratio_to_tracer(series, rows, n_blocks):
+    """Per bin: ratio of its column to the column of its tracer (tracer_index) per time block, then mean and
+    standard error over the blocks (as block_ratio_to_first, but split bins use the tracer of their own height)."""
+    b = blocks_of(series, n_blocks)
+    ref = [tracer_index(rows, i) for i in range(len(rows))]
+    out, se = np.full(len(rows), np.nan), np.full(len(rows), np.nan)
+    for i, j in enumerate(ref):
+        if j is None:
+            continue
+        with np.errstate(invalid="ignore", divide="ignore"):
+            r = b[:, i] / b[:, j]
+        out[i], se[i] = r.mean(), r.std(ddof=1) / np.sqrt(n_blocks)
+    return out, se
+
+
+def fall_speed_to_tracer(acc, rows, dt_output, t_fit, min_count=1000):
+    """fall_speed of every bin against its own tracer (tracer_index); nan for tracers and bins without one."""
+    out, se = np.full(len(rows), np.nan), np.full(len(rows), np.nan)
+    for i in range(len(rows)):
+        j = tracer_index(rows, i)
+        if j is None or j == i:
+            continue
+        sub = [j, i]
+        f, fse = fall_speed(acc["age_count"][sub], acc["age_z"][sub], acc["age_z2"][sub], dt_output, t_fit, min_count)
+        out[i], se[i] = f[1], fse[1]
+    return out, se
+
+
 def bin_of(ids, lut, id_div=ID_BASE):
     k = np.asarray(ids, dtype=np.int64) // id_div
     return np.where((k >= 0) & (k < lut.size), lut[np.clip(k, 0, lut.size - 1)], -1)

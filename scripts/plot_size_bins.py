@@ -27,7 +27,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from physics_core.size_bin_stats import age_profile, block_means, block_ratio_to_first, fall_speed, n_sources  # noqa: E402
+from physics_core.size_bin_stats import (  # noqa: E402
+    age_profile, block_means, fall_speed_to_tracer, n_sources, ratio_to_tracer, tracer_index,
+)
 
 COLORS = ["#222222", "#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf",
           "#bcbd22", "#7f7f7f", "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5"]  # tracer first, up to 16 bins
@@ -58,9 +60,10 @@ def plot_height_vs_age(d, out, min_count):
     for i, r in enumerate(d["bins"]):
         ok = c[i] >= min_count
         ax[0].plot(t[ok], m[i, ok], color=COLORS[i], label=label(r))
-        if i > 0:
-            okb = ok & (c[0] >= min_count)
-            ax[1].plot(t[okb], m[i, okb] - m[0, okb], color=COLORS[i], label=r["name"])
+        j = tracer_index(d["bins"], i)
+        if j is not None and j != i:
+            okb = ok & (c[j] >= min_count)
+            ax[1].plot(t[okb], m[i, okb] - m[j, okb], color=COLORS[i], label=r["name"])
             ax[1].plot(t[okb], -r["v_set"] * t[okb], color=COLORS[i], ls="--", lw=0.8)
     ax[0].set_ylabel("mean height z [m]")
     ax[0].legend(fontsize=8)
@@ -88,14 +91,15 @@ def plot_profiles(d, out, zmax):
     fig, ax = plt.subplots(1, 2, figsize=(9, 5.5), sharey=True)
     for i, r in enumerate(d["bins"]):
         ax[0].plot(prof[i, k], zc[k], color=COLORS[i], label=label(r))
-        if i > 0:
+        j = tracer_index(d["bins"], i)
+        if j is not None and j != i:
             with np.errstate(invalid="ignore", divide="ignore"):
-                ax[1].plot(prof[i, k] / prof[0, k], zc[k], color=COLORS[i], label=r["name"])
+                ax[1].plot(prof[i, k] / prof[j, k], zc[k], color=COLORS[i], label=r["name"])
     ax[0].set_xlabel("concentration [particles / m^3]")
     ax[0].set_ylabel("z [m]")
     ax[0].legend(fontsize=8)
     ax[1].axvline(1, color="k", lw=0.5)
-    ax[1].set_xlabel("ratio to tracer")
+    ax[1].set_xlabel("ratio to tracer (of the same release height when split)")
     ax[1].legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(out, "size_bins_profiles.png"), dpi=150)
@@ -118,15 +122,16 @@ def plot_ground_vs_x(d, out, z_ground):
     fig, ax = plt.subplots(2, 1, figsize=(7, 7), sharex=True)
     for i, r in enumerate(d["bins"]):
         ax[0].plot(xc, conc[i], color=COLORS[i], label=label(r))
-        if i > 0:
+        j = tracer_index(d["bins"], i)
+        if j is not None and j != i:
             with np.errstate(invalid="ignore", divide="ignore"):
-                ratio = n[i] / n[0]
-                err = ratio * np.sqrt(1.0 / n[i] + 1.0 / n[0])
+                ratio = n[i] / n[j]
+                err = ratio * np.sqrt(1.0 / n[i] + 1.0 / n[j])
             ax[1].errorbar(xc, ratio, yerr=err, color=COLORS[i], label=r["name"], capsize=2)
     ax[0].set_ylabel("conc. z < %g m [particles / m^3]" % z_ground)
     ax[0].legend(fontsize=8)
     ax[1].axhline(1, color="k", lw=0.5)
-    ax[1].set_ylabel("ratio to tracer")
+    ax[1].set_ylabel("ratio to tracer (same release height when split)")
     ax[1].set_xlabel("x [m] (sources at 8-20 m)")
     ax[1].legend(fontsize=8)
     fig.tight_layout()
@@ -144,8 +149,8 @@ def plot_sensitivity(d, out, n_blocks, t_fit, min_count):
     rows = [r for r in d["bins"]]
     vs = np.array([r["v_set"] for r in rows])
     rho = np.array([r["rho"] for r in rows])
-    meas, meas_se = fall_speed(d["age_count"], d["age_z"], d["age_z2"], d["meta"]["dt_output"], t_fit, min_count)
-    rg, rg_se = block_ratio_to_first(d["series_ground"], n_blocks)
+    meas, meas_se = fall_speed_to_tracer(d, rows, d["meta"]["dt_output"], t_fit, min_count)
+    rg, rg_se = ratio_to_tracer(d["series_ground"], rows, n_blocks)
     s = vs > 0
     if s.sum() < 2:
         return None
@@ -235,7 +240,7 @@ def write_summary(d, out, n_blocks, z_ground_m, meas=None, meas_se=None, u_star=
     meta = d["meta"]
     tot, tot_se = block_means(d["series_count"], n_blocks)
     gr, gr_se = block_means(d["series_ground"], n_blocks)
-    rg, rg_se = block_ratio_to_first(d["series_ground"], n_blocks)
+    rg, rg_se = ratio_to_tracer(d["series_ground"], d["bins"], n_blocks)
     ze = d["z_edges"]
     zc = 0.5 * (ze[1:] + ze[:-1])
     pz = d["xz_count"].sum(axis=1)

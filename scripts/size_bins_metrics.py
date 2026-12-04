@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from physics_core.size_bin_stats import blocks_of, fall_speed, n_sources  # noqa: E402
+from physics_core.size_bin_stats import blocks_of, fall_speed, n_sources, tracer_index  # noqa: E402
 from plot_size_bins import COLORS, aero_limit, load  # noqa: E402
 
 KAPPA = 0.4
@@ -54,15 +54,6 @@ def read_flow_control(path, t_start):
     return {"u_star": float(np.sqrt(np.mean(w["ustar_wf"] ** 2))), "u_star_D": float(np.mean(w["ustar_D"])),
             "u_star_G": float(np.mean(w["ustar_G"])), "rows": int(w.size),
             "t_range": "%g-%g s" % (w["time"].min(), w["time"].max())}
-
-
-def tracer_of(rows, i):
-    """Index of the tracer (v_set = 0) bin matching bin i: same release height when bins were split, else the
-    first tracer bin; None if the run has no tracer."""
-    z = rows[i].get("z_source")
-    tr = [j for j, r in enumerate(rows) if r["v_set"] == 0]
-    same = [j for j in tr if rows[j].get("z_source") == z]
-    return (same or tr or [None])[0]
 
 
 def near_ground_ratio(d, i, j, n_blocks):
@@ -122,7 +113,7 @@ def run_metrics(lab, d, u_star, z0, n_blocks, t_fit, min_count, x_source):
     dt_out = meta["dt_output"]
     per_bin = []
     for i, r in enumerate(rows):
-        j = tracer_of(rows, i)
+        j = tracer_index(rows, i)
         rec = dict(run=lab, bin=r["name"], v_set=r["v_set"], v_dep=r.get("v_dep", 0.0))
         if j is None or j == i:
             rec.update(ratio=1.0 if j == i else np.nan, ratio_se=0.0, fall=np.nan, fall_se=np.nan)
@@ -143,7 +134,7 @@ def run_metrics(lab, d, u_star, z0, n_blocks, t_fit, min_count, x_source):
     with np.errstate(invalid="ignore", divide="ignore"):
         y, yse = np.log(ratio), rse / ratio
     b, b_se, chi2 = fit_through_origin(vs, y, yse) if s.size else (np.nan, np.nan, np.nan)
-    j0 = tracer_of(rows, 0)
+    j0 = tracer_index(rows, 0)
     zbar = tracer_mean_height(d, j0) if j0 is not None else np.nan
     z1 = h / 2
     fall_se = np.array([r["fall_se"] for r in per_bin if np.isfinite(r["fall_se"])])
