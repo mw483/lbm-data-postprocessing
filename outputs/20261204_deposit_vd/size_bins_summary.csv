@@ -1,0 +1,5 @@
+bin,d_um,rho,v_set_m_s,fall_speed_measured_m_s,se,particles_in_box,se,near_ground,se,near_ground_ratio_to_tracer,se,mean_z_m,near_ground_per_m3,weight_ug,near_ground_ug_m3,deposits_per_output,v_dep_measured_m_s,se,v_dep_input_m_s,perfect_sink_limit_m_s
+tracer,0.0,1000.0,0.000e+00,-0.000e+00,1.5e-04,83410,695,1555,52,1.0000,0.0000,13.374,1.1863e-02,nan,nan,0.0,0.000e+00,0.0e+00,0.000e+00,1.814e-02
+PM2.5,2.5,1000.0,2.007e-04,2.288e-04,1.5e-04,83332,675,1487,36,0.9577,0.0110,13.377,1.1346e-02,nan,nan,1.3,2.129e-03,6.0e-05,2.118e-03,1.835e-02
+PM10,10.0,1000.0,3.061e-03,3.009e-03,1.5e-04,83359,678,1479,40,0.9521,0.0118,13.306,1.1283e-02,nan,nan,4.5,7.585e-03,1.7e-04,7.671e-03,2.121e-02
+coarse30,30.0,1000.0,2.725e-02,2.676e-02,1.5e-04,84201,673,1989,50,1.2812,0.0191,12.601,1.5178e-02,nan,nan,27.8,3.487e-02,1.4e-04,3.505e-02,4.539e-02
