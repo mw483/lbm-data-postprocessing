@@ -36,6 +36,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-12-02 | [2026-12-02_size-bin-sensitivity.md](2026-12-02_size-bin-sensitivity.md) | Branch `analysis/size-bins`: sensitivity figure `size_bins_sensitivity.png` (measured fall speed vs the 1:1 Stokes input, near-ground ratio vs v_s), `fall_speed()` fit of the mean-height gap over the first 15 s, super-particle `weight_ug` read from `particle_bins.txt`, new summary CSV columns (rho, measured speed, particles/m3, ug/m3). Synthetic binaries only, not run on real data | `e165128` |
 | 2026-12-03 | [2026-12-03_size-bins-deposition.md](2026-12-03_size-bins-deposition.md) | Branch `analysis/size-bins`: reads LBM-city deposit files (`flg_ground` 1 absorb, 2 deposition velocity), `size_bins_deposition.png` with deposits along x and measured deposition velocity vs input and perfect-sink limit, `v_dep` column in the bins file, new summary columns. Synthetic data only, not run on real data; Zhang 2001 / Emerson 2020 reference [U] | `5874897`, `529ffd5` |
 | 2026-12-04 | [2026-12-04_compare-size-bins.md](2026-12-04_compare-size-bins.md) | Branch `analysis/size-bins`: new `scripts/compare_size_bins.py` puts 2 to 4 size-bin runs (reflect, absorb, dry deposition) in one set of figures (colour = bin, line style = run): near-ground concentration along x, airborne fraction vs age (new statistic), mean height vs age, deposition velocity, summary CSV. Synthetic runs only, not run on real data; absorb run must be rerun first | `f3ee6f2` |
+| 2026-12-04 | [2026-12-04_size-bins-metrics.md](2026-12-04_size-bins-metrics.md) | Branch `analysis/size-bins`: new `scripts/size_bins_metrics.py` (u* from `flow_control.csv`, weighted fit of near-ground enhancement vs v_s with Rouse expectation, deposition time and distance, detection limits) and `reduce_size_bins.py --split-height` (bins split by release height); released counts per bin now from `n_sources`. Synthetic data and committed summaries only, not run on real `.npz` files; fit slope 31.7 s/m vs theory 29.5 s/m with estimated u* | `6775414` |
 
 ## Glossary
 
@@ -105,6 +106,10 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | Measured deposition velocity | Deposits per second x h / particles below h (h = `z_ground` = dx); compared with the input `v_dep` and the perfect-sink limit |
 | Perfect-sink limit | `v_s + kappa u*/ln(z_ref/z0)`, kappa 0.4, z_ref = dx/2: the largest deposition velocity when the surface takes up every particle (no surface resistance) |
 | Airborne fraction | Particles of a bin still in the box at an age / released particles that can have that age (sources per bin x (output, release) pairs). Ratio to the reflecting run isolates ground removal |
+| Rouse profile | Equilibrium of settling and turbulent mixing over a reflecting ground: c ~ z^(-v_s/(kappa u*)); Rouse number = v_s/(kappa u*) |
+| Near-ground enhancement | Near-ground count (z < h) of a settling bin divided by the tracer's; fitted as ln(ratio) = v_s / v* |
+| Detection limit | 2 x the median standard error over the bins: the smallest fall speed or near-ground ratio the run can tell from zero |
+| `--split-height` | Reducer option: splits each bin by release height of its sources (from the source number in the particle ID), e.g. `PM2.5@z8` |
 | `.pvd` | ParaView collection file: a list of VTK files with a time each, so a viewer shows them as a time series. Paths inside are relative |
 | vis_e2e | Prometech's browser-based viewer on the mdx cloud; opens only VTK formats (`.vtu .vti .vtp .vtm .pvd .vtkhdf`) |
 | mdx | The cloud platform where vis_e2e runs |
