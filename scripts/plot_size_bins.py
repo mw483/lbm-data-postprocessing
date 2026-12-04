@@ -27,7 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from physics_core.size_bin_stats import age_profile, block_means, block_ratio_to_first, fall_speed  # noqa: E402
+from physics_core.size_bin_stats import age_profile, block_means, block_ratio_to_first, fall_speed, n_sources  # noqa: E402
 
 COLORS = ["#222222", "#1f77b4", "#ff7f0e", "#d62728", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf",
           "#bcbd22", "#7f7f7f", "#aec7e8", "#ffbb78", "#98df8a", "#ff9896", "#c5b0d5"]  # tracer first, up to 16 bins
@@ -202,11 +202,11 @@ def plot_deposition(d, out, n_blocks, u_star, z0):
     meta, rows = d["meta"], d["bins"]
     xe = d["x_edges"]
     xc = 0.5 * (xe[1:] + xe[:-1])
-    released = meta["n_outputs_read"] * meta.get("stride", 1) * (rows[0]["k_last"] - rows[0]["k_first"] + 1)  # per bin: sources x one release per output
+    released = meta["n_outputs_read"] * meta.get("stride", 1) * np.array([n_sources(r) for r in rows])  # per bin
     v_eff, v_se = effective_vdep(d, n_blocks)
     fig, ax = plt.subplots(2, 1, figsize=(7, 8))
     for i, r in enumerate(rows):
-        ax[0].plot(xc, d["dep_x"][i] / (xe[1] - xe[0]) / released, color=COLORS[i], label=label(r))
+        ax[0].plot(xc, d["dep_x"][i] / (xe[1] - xe[0]) / released[i], color=COLORS[i], label=label(r))
     ax[0].set_xlabel("x where deposited [m] (sources at 8-20 m)")
     ax[0].set_ylabel("deposits per m per released particle")
     ax[0].legend(fontsize=8)

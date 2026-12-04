@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from physics_core.size_bin_stats import age_profile, block_means  # noqa: E402
+from physics_core.size_bin_stats import age_profile, block_means, n_sources  # noqa: E402
 from plot_size_bins import COLORS, aero_limit, effective_vdep, load  # noqa: E402
 
 STYLES = ["-", "--", ":", "-."]
@@ -69,12 +69,10 @@ def index_of(d, name):
 
 
 def released_per_age(d, n_releases):
-    """Particles released per bin that can have each age in the outputs read: sources per bin x the number of
-    (output, release) pairs with that age. Output n holds release r (0, 1, ...) at age n - release_start - r;
-    n_releases None = releases continue through the last output read. Same for every bin (equal source blocks)."""
+    """Particles released per bin that can have each age in the outputs read, array (bins, ages): sources of the
+    bin x the number of (output, release) pairs with that age. Output n holds release r (0, 1, ...) at age
+    n - release_start - r; n_releases None = releases continue through the last output read."""
     m = d["meta"]
-    rows = d["bins"]
-    sources = rows[0]["k_last"] - rows[0]["k_first"] + 1
     outs = d["series_output"]
     na = d["age_count"].shape[1]
     ages = np.arange(na)
@@ -82,7 +80,8 @@ def released_per_age(d, n_releases):
     ok = r >= 0
     if n_releases is not None:
         ok &= r < n_releases
-    return sources * ok.sum(axis=1).astype(float)
+    pairs = ok.sum(axis=1).astype(float)
+    return np.array([n_sources(row) for row in d["bins"]], dtype=float)[:, None] * pairs[None, :]
 
 
 def plot_ground_vs_x(runs, names, out, z_ground):
@@ -143,10 +142,10 @@ def plot_airborne_vs_age(runs, names, out, n_releases, min_released):
     for j, (lab, d) in enumerate(runs):
         dt = d["meta"]["dt_output"]
         rel = released_per_age(d, n_releases)
-        t = np.arange(len(rel)) * dt
-        ok = rel >= min_released
+        t = np.arange(rel.shape[1]) * dt
+        ok = rel.min(axis=0) >= min_released
         with np.errstate(invalid="ignore", divide="ignore"):
-            f = d["age_count"] / rel[None, :]
+            f = d["age_count"] / rel
         frac[lab] = (t, f, ok)
         for name in names:
             i = index_of(d, name)
@@ -232,11 +231,11 @@ def plot_deposition(runs, names, out, n_blocks, u_star, z0, n_releases):
     for j, lab, d in dep_runs:
         xe = d["x_edges"]
         xc = 0.5 * (xe[1:] + xe[:-1])
-        released = released_per_age(d, n_releases)[0]          # all releases in the outputs read
+        released = released_per_age(d, n_releases)[:, 0]       # per bin: all releases in the outputs read
         for name in names:
             i = index_of(d, name)
             if i is not None:
-                ax[0].plot(xc, d["dep_x"][i] / (xe[1] - xe[0]) / released, color=COLORS[names.index(name)],
+                ax[0].plot(xc, d["dep_x"][i] / (xe[1] - xe[0]) / released[i], color=COLORS[names.index(name)],
                            ls=STYLES[j], label="%s, %s" % (name, lab))
     ax[0].set_xlabel("x where deposited [m]")
     ax[0].set_ylabel("deposits per m per released particle")

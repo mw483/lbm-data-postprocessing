@@ -95,6 +95,31 @@ def bin_lookup(rows):
     return lut
 
 
+def n_sources(row):
+    """Sources of a bin: n_sources when the bin was split (split_by_source_height), else k_last - k_first + 1."""
+    return int(row.get("n_sources", row["k_last"] - row["k_first"] + 1))
+
+
+def split_by_source_height(rows, position_file):
+    """Split every bin by the release height of its sources (column 3 of particle_position.txt, line k = source k):
+    bin "PM2.5" with sources at 8 and 12 m becomes "PM2.5@z8" and "PM2.5@z12". Returns (new rows, lut[k] = new bin
+    index); the new rows keep the bin's values plus z_source and n_sources. Bin order: by bin, then by height."""
+    z = np.loadtxt(position_file, usecols=2, ndmin=1)
+    kmax = max(r["k_last"] for r in rows)
+    if z.size < kmax:
+        raise ValueError("%s has %d sources, the bins need %d" % (position_file, z.size, kmax))
+    lut = np.full(kmax + 2, -1, dtype=np.int64)
+    new = []
+    for r in rows:
+        ks = np.arange(r["k_first"], r["k_last"] + 1)
+        zk = np.round(z[ks - 1], 3)
+        for h in np.unique(zk):
+            row = dict(r, name="%s@z%g" % (r["name"], h), z_source=float(h), n_sources=int((zk == h).sum()))
+            lut[ks[zk == h]] = len(new)
+            new.append(row)
+    return new, lut
+
+
 def bin_of(ids, lut, id_div=ID_BASE):
     k = np.asarray(ids, dtype=np.int64) // id_div
     return np.where((k >= 0) & (k < lut.size), lut[np.clip(k, 0, lut.size - 1)], -1)

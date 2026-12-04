@@ -14,6 +14,8 @@ Writes <out>/size_bins.npz (physics_core/size_bin_stats.py accumulators + bin ta
 With deposit<rank>-<n>.bin files in --bin-dir (LBM-city flg_ground = 1 or 2) it also counts the deposits per bin,
 per output, along x and against age at deposition.
 Then on the PC: python scripts/plot_size_bins.py --reduced <out>/size_bins.npz --out <figure folder>
+With --split-height <case>/particle_position/particle_position.txt every bin is split by the release height of its
+sources (particle IDs give the source), e.g. PM2.5@z8 and PM2.5@z12; all plot scripts take the result unchanged.
 """
 import argparse
 import glob
@@ -28,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data_loaders.particle_bin import find_ranks, load_step  # noqa: E402
 from physics_core.size_bin_stats import (  # noqa: E402
     add_deposits, add_output, bin_lookup, bin_of, new_acc, new_deposit_acc, read_bins_file, read_deposits,
+    split_by_source_height,
 )
 
 
@@ -50,6 +53,9 @@ def parse_args():
     p.add_argument("--z-ground", type=float, default=2.0,
                    help="near-ground layer for the time series [m] (default 2 = dx, the deposition layer)")
     p.add_argument("--steps-per-output", type=int, default=100, help="LBM steps per output (pout, default 100)")
+    p.add_argument("--split-height", default=None, metavar="PARTICLE_POSITION_TXT",
+                   help="split every bin by the release height of its sources, read from this "
+                        "particle_position.txt (bins become e.g. PM2.5@z8, PM2.5@z12)")
     return p.parse_args()
 
 
@@ -58,6 +64,9 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     id_div, rows = read_bins_file(a.bins)
     lut = bin_lookup(rows)
+    if a.split_height:
+        rows, lut = split_by_source_height(rows, a.split_height)
+        print("split by release height: %s" % ", ".join(r["name"] for r in rows))
     outputs = [n for n in range(a.first, a.last + 1, a.stride) if find_ranks(a.bin_dir, n)]
     if not outputs:
         sys.exit("[ERROR] no index*-<n>.bin between %d and %d in %s" % (a.first, a.last, a.bin_dir))
