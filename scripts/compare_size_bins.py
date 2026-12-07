@@ -18,6 +18,12 @@ Outputs (see the captions in each function):
   compare_deposition.png        deposits along x, and measured deposition velocity per bin and run vs input and theory
   compare_height_vs_age.png     mean height against age, and the difference to the first run
   compare_summary.csv           one row per run and bin
+
+With --by-bin (kaka 2026-12-07) also, colour = run (black, blue, orange, green in the order given):
+  <bin>/ground_vs_x.png, profiles.png, airborne_vs_age.png, height_vs_age.png, deposition.png
+                                the runs compared for one particle type, caption at the bottom of each figure
+  overview_<metric>.png         the same metric with one column per particle type, shared axes per row
+Ratio points with fewer than --min-ref-count particle samples in the reference run are blanked (near-source noise).
 """
 import argparse
 import csv
@@ -32,7 +38,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from physics_core.size_bin_stats import age_profile, block_means, n_sources  # noqa: E402
+from physics_core.size_bin_stats import age_profile, block_means, n_sources, tracer_index  # noqa: E402
 from plot_size_bins import COLORS, aero_limit, effective_vdep, load  # noqa: E402
 
 STYLES = ["-", "--", ":", "-."]
@@ -309,6 +315,239 @@ def write_summary(runs, names, out, n_blocks, u_star, z0):
     return path
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# --by-bin: one folder per particle type with the runs compared (colour = run), plus one overview figure per
+# metric with a panel per particle type. kaka 2026-12-07. Every metric is a function returning, for one run and
+# one bin, the curve (x, y) and the particle count behind each point; the same function feeds both layouts.
+# ---------------------------------------------------------------------------------------------------------------
+RUN_COLORS = ["#222222", "#1f77b4", "#ff7f0e", "#2ca02c"]   # reflect, absorb, vd, ... in the order given
+
+
+def _ground_vs_x(d, i, ctx):
+    meta = d["meta"]
+    xe, ze = d["x_edges"], d["z_edges"]
+    kz = ze[1:] <= ctx["z_ground"] + 1e-9
+    vol = (xe[1] - xe[0]) * meta["ly"] * (ze[1] - ze[0]) * kz.sum()
+    n = d["xz_count"][i][:, kz].sum(axis=1)
+    return 0.5 * (xe[1:] + xe[:-1]), n / meta["n_outputs_read"] / vol, n
+
+
+def _profile(d, i, ctx):
+    meta = d["meta"]
+    ze = d["z_edges"]
+    zc = 0.5 * (ze[1:] + ze[:-1])
+    n = d["xz_count"][i].sum(axis=0)
+    vol = meta["lx"] * meta["ly"] * (ze[1] - ze[0])
+    k = zc <= ctx["zmax"]
+    return zc[k], (n / meta["n_outputs_read"] / vol)[k], n[k]
+
+
+def _airborne(d, i, ctx):
+    rel = released_per_age(d, ctx["n_releases"])[i]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        f = d["age_count"][i] / rel
+    return np.arange(rel.size) * d["meta"]["dt_output"], f, rel
+
+
+def _height(d, i, ctx):
+    c, m, _ = age_profile(d)
+    return np.arange(c.shape[1]) * d["meta"]["dt_output"], m[i], c[i]
+
+
+# name, function, comparison ("ratio" or "diff"), value label, comparison label, x label, vertical (z on y axis),
+# caption (what / why / reference / units, as the repository rule asks)
+METRICS = [
+    ("ground_vs_x", _ground_vs_x, "ratio", "conc. z < h [particles / m^3]", "ratio to '{ref}'", "x [m]", False,
+     "Near-ground (z < h) concentration along the wind, and its ratio to the reference run. Why: the air people "
+     "breathe; the ratio isolates the ground condition (same flow and sources). Reference: none; with deposition "
+     "the ratio falls below 1 and further with x. Units: particles/m^3, mean over the outputs read; ratio masked "
+     "where the reference has fewer than --min-ref-count particle samples."),
+    ("profiles", _profile, "ratio", "concentration [particles / m^3]", "ratio to '{ref}'", "z [m]", True,
+     "Concentration against height (whole box, crosswind and along-wind mean), and its ratio to the reference run. "
+     "Why: how high the ground condition reaches. Reference: none (a deposition layer deepens with x). "
+     "Units: particles/m^3, 1 m layers; ratio masked as above."),
+    ("airborne_vs_age", _airborne, "ratio", "airborne fraction (in the box)", "ratio to '{ref}'",
+     "time since release [s]", False,
+     "Fraction of released particles still in the box against age, and its ratio to the reference run. Why: the "
+     "loss to the ground over time; in the reflecting run particles only leave through the domain faces. "
+     "Reference: a well-mixed layer of depth H loses particles like exp(-v_d t / H) [rough guide]. Units: fraction; "
+     "ages with fewer than --min-count released particles left out."),
+    ("height_vs_age", _height, "diff", "mean height z [m]", "difference to '{ref}' [m]", "time since release [s]",
+     False,
+     "Mean height of the airborne particles against age, and the difference to the reference run. Why: removal at "
+     "the ground takes the lowest particles, so the mean rises. Reference: none. Units: m; ages with fewer than "
+     "--min-count particles left out."),
+]
+
+
+def _compare(y, y0, how):
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return y / y0 if how == "ratio" else y - y0
+
+
+def _draw_metric(ax_val, ax_cmp, runs, name, metric, ctx, show_legend):
+    """Draw one metric for one bin: values of every run (top) and the comparison with the first run (bottom)."""
+    key, fn, how, _, _, _, vertical, _ = metric
+    ref_lab, ref = runs[0]
+    i0 = index_of(ref, name)
+    base = fn(ref, i0, ctx) if i0 is not None else None
+    min_ref = ctx["min_ref_count"] if key in ("ground_vs_x", "profiles") else ctx["min_count"]
+    for j, (lab, d) in enumerate(runs):
+        i = index_of(d, name)
+        if i is None:
+            continue
+        x, y, n = fn(d, i, ctx)
+        ok = n >= (ctx["min_count"] if key in ("airborne_vs_age", "height_vs_age") else 1)
+        xs, ys = (y[ok], x[ok]) if vertical else (x[ok], y[ok])
+        ax_val.plot(xs, ys, color=RUN_COLORS[j], lw=1.6 if j == 0 else 1.3, label=lab)
+        if j == 0 or base is None or len(x) != len(base[0]):
+            continue
+        okc = ok & (base[2] >= min_ref)
+        cmp = _compare(y, base[1], how)
+        xs, cs = (cmp[okc], x[okc]) if vertical else (x[okc], cmp[okc])
+        ax_cmp.plot(xs, cs, color=RUN_COLORS[j], lw=1.3, label=lab)
+    line = 1.0 if how == "ratio" else 0.0
+    (ax_cmp.axvline if vertical else ax_cmp.axhline)(line, color=RUN_COLORS[0], lw=1.0)
+    if show_legend:
+        ax_val.legend(fontsize=8)
+
+
+def _vp_prediction(d, i, v_meas):
+    """Venkatram & Pleim (1999) [U] form v_d = v_s / (1 - exp(-v_s R)) with R = 1 / (measured v_d of the tracer of
+    the same run): what transport plus settling predicts for bin i if the tracer gives the transport resistance."""
+    rows = d["bins"]
+    j = tracer_index(rows, i)
+    if j is None or j == i or not np.isfinite(v_meas[j]) or v_meas[j] <= 0:
+        return np.nan
+    vs, R = rows[i]["v_set"], 1.0 / v_meas[j]
+    return vs / -np.expm1(-vs * R) if vs > 0 else v_meas[j]
+
+
+def _draw_deposition(ax_x, ax_bar, runs, name, ctx, show_legend):
+    """Deposits along x per released particle (top) and measured v_d per run with theory marks (bottom)."""
+    nb = len(runs)
+    for j, (lab, d) in enumerate(runs):
+        i = index_of(d, name)
+        if i is None or "dep_series" not in d:
+            continue
+        xe = d["x_edges"]
+        released = released_per_age(d, ctx["n_releases"])[i, 0]
+        ax_x.plot(0.5 * (xe[1:] + xe[:-1]), d["dep_x"][i] / (xe[1] - xe[0]) / released, color=RUN_COLORS[j],
+                  lw=1.3, label=lab)
+    marks = set()
+    for j, (lab, d) in enumerate(runs):
+        i = index_of(d, name)
+        if i is None:
+            continue
+        v, se = effective_vdep(d, ctx["blocks"])
+        r = d["bins"][i]
+        val = v[i] if np.isfinite(v[i]) else 0.0
+        ax_bar.bar(j, val, 0.7, yerr=se[i] if np.isfinite(se[i]) else None, color=RUN_COLORS[j], capsize=3)
+        if np.isfinite(v[i]):
+            ax_bar.text(j, val * 1.15 if val > 0 else 1.2e-4, "%.3g" % val, ha="center", fontsize=7)
+        if r.get("v_dep", 0.0) > 0:
+            ax_bar.plot([j - 0.4, j + 0.4], [r["v_dep"]] * 2, color="k", lw=2,
+                        label=None if "in" in marks else "input v_dep")
+            marks.add("in")
+        if "dep_series" in d and r.get("v_dep", 0.0) == 0:
+            vp = _vp_prediction(d, i, v)
+            if np.isfinite(vp) and r["v_set"] > 0:
+                ax_bar.plot([j - 0.4, j + 0.4], [vp] * 2, color="#9467bd", lw=2, ls="--",
+                            label=None if "vp" in marks else "settling + tracer resistance")
+                marks.add("vp")
+    if ctx["u_star"]:
+        d0 = next(d for _, d in runs if index_of(d, name) is not None)
+        r = d0["bins"][index_of(d0, name)]
+        lim = aero_limit(r["v_set"], ctx["u_star"], ctx["z0"], d0["meta"]["z_ground"] / 2)
+        ax_bar.axhline(lim, color="r", lw=1.2, label="log-law perfect sink %.3g" % lim)
+    ax_bar.set_xticks(range(nb))
+    ax_bar.set_xticklabels([lab for lab, _ in runs], fontsize=8)
+    ax_bar.set_yscale("symlog", linthresh=1e-4)
+    if show_legend:
+        ax_x.legend(fontsize=8)
+        ax_bar.legend(fontsize=7, loc="lower right")
+
+
+DEPOSITION_CAPTION = (
+    "Top: deposits per metre of x per released particle. Bottom: measured deposition velocity per run (deposits "
+    "per s x h / particles below h; bar value printed), with the input v_dep (black, vd run), the log-law "
+    "perfect-sink limit v_s + kappa u*/ln(z_ref/z0) (red, needs --u-star) and, for runs with a perfect sink, "
+    "v_s/(1 - exp(-v_s R)) with R from the same run's tracer (purple dashed; Venkatram & Pleim 1999 [U]). Why: "
+    "code check (vd returns its input) and theory check (absorb). Units: 1/m per released particle; m/s; errors "
+    "from --blocks time blocks.")
+
+
+def _caption(fig, text):
+    fig.text(0.01, 0.005, text, fontsize=6.5, wrap=True, va="bottom", ha="left", color="#444444")
+
+
+def plot_by_bin(runs, names, out, ctx):
+    """One folder per particle type, five figures each, every run in its own colour; then one overview figure per
+    metric with one column per particle type and shared axes per row."""
+    ref_lab = runs[0][0]
+    for name in names:
+        folder = os.path.join(out, name.replace("/", "_"))
+        os.makedirs(folder, exist_ok=True)
+        for metric in METRICS:
+            key, _, _, vlab, clab, xlab, vertical, cap = metric
+            if vertical:
+                fig, ax = plt.subplots(1, 2, figsize=(8, 6), sharey=True)
+                ax[0].set_xlabel(vlab), ax[1].set_xlabel(clab.format(ref=ref_lab)), ax[0].set_ylabel(xlab)
+            else:
+                fig, ax = plt.subplots(2, 1, figsize=(7, 7), sharex=True)
+                ax[0].set_ylabel(vlab), ax[1].set_ylabel(clab.format(ref=ref_lab)), ax[1].set_xlabel(xlab)
+            _draw_metric(ax[0], ax[1], runs, name, metric, ctx, True)
+            fig.suptitle(name, fontsize=11)
+            _caption(fig, cap)
+            fig.tight_layout(rect=(0, 0.07, 1, 1))
+            fig.savefig(os.path.join(folder, "%s.png" % key), dpi=150)
+            plt.close(fig)
+        if any("dep_series" in d for _, d in runs):
+            fig, ax = plt.subplots(2, 1, figsize=(7, 7.5))
+            _draw_deposition(ax[0], ax[1], runs, name, ctx, True)
+            ax[0].set_xlabel("x where deposited [m]"), ax[0].set_ylabel("deposits per m per released particle")
+            ax[1].set_ylabel("deposition velocity [m/s]")
+            fig.suptitle(name, fontsize=11)
+            _caption(fig, DEPOSITION_CAPTION)
+            fig.tight_layout(rect=(0, 0.08, 1, 1))
+            fig.savefig(os.path.join(folder, "deposition.png"), dpi=150)
+            plt.close(fig)
+    nc = len(names)
+    for metric in METRICS:
+        key, _, _, vlab, clab, xlab, vertical, cap = metric
+        if vertical:
+            fig, ax = plt.subplots(2, nc, figsize=(3.2 * nc, 8), sharey=True, sharex="row", squeeze=False)
+        else:
+            fig, ax = plt.subplots(2, nc, figsize=(3.4 * nc, 6), sharex=True, sharey="row", squeeze=False)
+        for k, name in enumerate(names):
+            _draw_metric(ax[0, k], ax[1, k], runs, name, metric, ctx, k == 0)
+            ax[0, k].set_title(name, fontsize=10)
+            if vertical:
+                ax[0, k].set_xlabel(vlab, fontsize=8), ax[1, k].set_xlabel(clab.format(ref=ref_lab), fontsize=8)
+            else:
+                ax[1, k].set_xlabel(xlab, fontsize=8)
+        if vertical:
+            ax[0, 0].set_ylabel(xlab), ax[1, 0].set_ylabel(xlab)
+        else:
+            ax[0, 0].set_ylabel(vlab, fontsize=8), ax[1, 0].set_ylabel(clab.format(ref=ref_lab), fontsize=8)
+        _caption(fig, cap)
+        fig.tight_layout(rect=(0, 0.06, 1, 1))
+        fig.savefig(os.path.join(out, "overview_%s.png" % key), dpi=150)
+        plt.close(fig)
+    if any("dep_series" in d for _, d in runs):
+        fig, ax = plt.subplots(2, nc, figsize=(3.4 * nc, 6.5), sharey="row", squeeze=False)
+        for k, name in enumerate(names):
+            _draw_deposition(ax[0, k], ax[1, k], runs, name, ctx, k == 0)
+            ax[0, k].set_title(name, fontsize=10)
+            ax[0, k].set_xlabel("x where deposited [m]", fontsize=8)
+        ax[0, 0].set_ylabel("deposits per m per released", fontsize=8)
+        ax[1, 0].set_ylabel("deposition velocity [m/s]", fontsize=8)
+        _caption(fig, DEPOSITION_CAPTION)
+        fig.tight_layout(rect=(0, 0.07, 1, 1))
+        fig.savefig(os.path.join(out, "overview_deposition.png"), dpi=150)
+        plt.close(fig)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--run", action="append", required=True, metavar="LABEL=PATH",
@@ -323,6 +562,13 @@ def main():
                         "the last output read")
     p.add_argument("--u-star", type=float, default=None, help="friction velocity [m/s] for the perfect-sink limit")
     p.add_argument("--z0", type=float, default=0.01, help="roughness length [m] for that limit (default 0.01)")
+    p.add_argument("--by-bin", action="store_true",
+                   help="also write one folder per particle type (5 figures, colour = run) and overview_*.png "
+                        "(one panel per particle type)")
+    p.add_argument("--min-ref-count", type=int, default=500,
+                   help="--by-bin: ratio points where the reference run has fewer particle samples are blanked "
+                        "(default 500)")
+    p.add_argument("--zmax", type=float, default=60.0, help="--by-bin: top of the profile figures [m] (default 60)")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     runs = []
@@ -338,6 +584,10 @@ def main():
     plot_airborne_vs_age(runs, names, a.out, a.n_releases, a.min_count)
     plot_height_vs_age(runs, names, a.out, a.min_count)
     plot_deposition(runs, names, a.out, a.blocks, a.u_star, a.z0, a.n_releases)
+    if a.by_bin:
+        ctx = dict(z_ground=a.z_ground, zmax=a.zmax, n_releases=a.n_releases, min_count=a.min_count,
+                   min_ref_count=a.min_ref_count, blocks=a.blocks, u_star=a.u_star, z0=a.z0)
+        plot_by_bin(runs, names, a.out, ctx)
     print("wrote figures and", write_summary(runs, names, a.out, a.blocks, a.u_star, a.z0))
 
 
