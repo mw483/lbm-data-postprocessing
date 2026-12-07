@@ -26,3 +26,6 @@ cache/
 
 # Archived figures
 outputs/archive
+
+# VTK Outputs for vis_e2e
+vtk_outputs/
