@@ -18,6 +18,7 @@ from data_loaders.local_paths import REPO_ROOT
 
 RUN_SETS_FILE = REPO_ROOT / "run_sets.yaml"
 RUN_FOLDER_KEYS = ("output", "particle_postprocess", "particle_reduced")   # keys of a run given as explicit folders
+RUN_OPTION_KEYS = ("n_sources",)   # non-folder values a script may read from a run (n_sources: particles per release)
 MANIFEST_NAME = "runs.yaml"
 
 
@@ -33,10 +34,11 @@ def load_run_sets(path=None):
             raise ValueError(f"[ERROR] {path}: set {name} has no runs")
         for label, r in runs.items():
             if isinstance(r, dict):
-                unknown = set(r) - set(RUN_FOLDER_KEYS)
-                if not r or unknown:
+                unknown = set(r) - set(RUN_FOLDER_KEYS) - set(RUN_OPTION_KEYS)
+                if not set(r) & set(RUN_FOLDER_KEYS) or unknown:
                     raise ValueError(f"[ERROR] {path}: set {name}, run {label}: folder keys must be among "
-                                     f"{', '.join(RUN_FOLDER_KEYS)} (got {', '.join(sorted(r)) or 'none'})")
+                                     f"{', '.join(RUN_FOLDER_KEYS)}, options among {', '.join(RUN_OPTION_KEYS)} "
+                                     f"(got {', '.join(sorted(r)) or 'none'})")
             elif not isinstance(r, str) or not r:
                 raise ValueError(f"[ERROR] {path}: set {name}, run {label}: give '<case>/<date>_<tag>' "
                                  f"or a mapping of folders ({', '.join(RUN_FOLDER_KEYS)})")

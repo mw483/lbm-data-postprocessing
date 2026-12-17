@@ -21,8 +21,27 @@ Units and sample: K = c u_H H^2 / Q, c = particles per m^3 per snapshot from the
   Points next to a wall take part of their value from cells inside the building (no particles there): low bias.
 
 Run:  python scripts/compare_aij_concentration.py --set aij_caseh_wm
+      python scripts/compare_aij_concentration.py --set aij_caseh_sgs     (8 LSM groups of one run, 2026-12-17)
 Writes <figures>/<set>/aij_concentration/: aij_conc_points.csv, aij_conc_scores.csv, aij_conc_centreline.png,
-aij_conc_scatter.png, aij_conc_vertical.png, aij_conc_ratio_map.png, runs.yaml.
+aij_conc_scatter.png, aij_conc_vertical.png, aij_conc_ratio_map.png, aij_conc_leaderboard.csv,
+aij_conc_lofting.csv, runs.yaml.
+
+LSM groups (LBM-city mikael/lsm-sgs-groups, case aij_caseh_640x352x192_sgs): each group of one run is its own
+  "run" in run_sets.yaml, with the same output folder, particle_postprocess = its "<s>-<e>_basic_<group>" folder
+  and n_sources = sources per group (500); Q then counts that group's particles only.
+
+aij_conc_leaderboard.csv: one row per run, the scores over all points and on the centre plane y0 and the
+  ground plane z0.0625, sorted by NMSE over all points (lowest first).
+  What: which run (SGS setting) is closest to the tunnel overall. Why: comparison between runs of the
+  professor's SGS options (review 2026-12-16) on a published experiment; NMSE weights the large near-source
+  values, FAC2 counts points within a factor 2, FB the mean bias (negative = model too high). Reference: the
+  Han 2020 / Hanna & Chang (2012) [U] limits above. Units: c/C0, the AIJ points, the C++ window.
+aij_conc_lofting.csv: model/tunnel c/C0 on the centre plane y/H = 0 at x/H 0.25, 0.5, 1.0, 1.5, averaged over
+  the ground band z/H <= 0.125 and the roof band 0.5 <= z/H <= 1.125 (only points where the tunnel c/C0 >= 0.05).
+  What: whether the plume sits too high behind the building (ground ratio < 1, roof ratio > 1 = lofting).
+  Why: the known problem of the 2026-11-26 run (ground 0.6-0.8x from x/H 1, roof band 1.4-5x); a direct
+  number for it per setting, which the overall scores mix with the near-source points. Reference: tunnel = 1;
+  no published threshold. Units: ratio of c/C0, arithmetic mean of point ratios in each band.
 
 aij_conc_ratio_map.png: where the bias sits. Each AIJ point coloured by log10(model / tunnel) (both clipped
   below at FAC2_THRESHOLD, so points where both are near zero are white), one panel per run and plane; red =
@@ -38,6 +57,8 @@ from scipy.interpolate import RegularGridInterpolator
 from data_loaders.aij_case_h import H_MODEL, Y_CENTRE, read_planes
 from data_loaders.lbm_output import period_mean_profile
 from data_loaders.local_paths import load_local_paths, particle_postprocess_dir, wind_dir
+import re
+
 from data_loaders.particle_postprocess import (WINDOW_DIR, cell_centres, list_density, read_density,
                                                read_log_settings, window_dir)
 from data_loaders.run_sets import parse_set_args, set_output_dir, write_manifest
@@ -62,13 +83,48 @@ XY_PLANES = {"z0.0625": 4.0, "z0.25": 16.0, "z0.5": 32.0}
 XZ_PLANE = ("y0", Y_CENTRE)
 CENTRELINE_PLANE = "z0.0625"        # ground-level plane for the centreline plot
 PROFILE_X_H = [0.25, 0.5, 1.0, 1.5] # x/H of the vertical profiles (plane y0)
+# "<s>-<e>_basic" or a group's "<s>-<e>_basic_<group>" (run_basic.sh with lsm.groups, LBM-city 2026-12-17)
+WINDOW_OR_GROUP_DIR = re.compile(r"^\d+-\d+_basic(_[A-Za-z0-9_.-]+)?$")
+LOFT_BANDS = {"ground": (0.0, 0.125), "roof": (0.5, 1.125)}   # z/H bands of aij_conc_lofting.csv
+LOFT_MIN_OBS = 0.05                 # c/C0: tunnel points below this are left out of the ratios (noise)
+LEADER_PLANES = ["all", "y0", "z0.0625"]
 
 
 def particle_window(paths, run):
     """The C++ basic window folder: the run's particle_postprocess folder itself when it is a "<s>-<e>_basic"
     folder, otherwise its WINDOW subfolder."""
     folder = Path(particle_postprocess_dir(paths, run))
-    return folder if WINDOW_DIR.match(folder.name) else window_dir(folder, *WINDOW)
+    return folder if WINDOW_OR_GROUP_DIR.match(folder.name) else window_dir(folder, *WINDOW)
+
+
+def run_sources(run):
+    """Particles per release of one run: its n_sources in run_sets.yaml (a group of a sweep run), else N_SOURCES."""
+    return int(run.get("n_sources", N_SOURCES)) if isinstance(run, dict) else N_SOURCES
+
+
+def leaderboard(scores_df):
+    """One row per run: FAC2, FB, NMSE, q on LEADER_PLANES (columns <metric>_<plane>), sorted by NMSE_all."""
+    cols = ["FAC2", "FB", "NMSE", "q"]
+    d = scores_df[scores_df["plane"].isin(LEADER_PLANES)]
+    wide = d.pivot(index="case", columns="plane", values=cols)
+    wide.columns = [f"{m}_{p}" for m, p in wide.columns]
+    order = [f"{m}_{p}" for p in LEADER_PLANES for m in cols if f"{m}_{p}" in wide.columns]
+    return wide[order].sort_values("NMSE_all").reset_index()
+
+
+def lofting_table(table, labels):
+    """Mean model/tunnel ratio of c/C0 per run, x/H in PROFILE_X_H and z/H band (LOFT_BANDS), plane y0."""
+    d = table[(table["plane"] == XZ_PLANE[0]) & (table["c_C0"] >= LOFT_MIN_OBS)]
+    rows = []
+    for lab in labels:
+        row = {"case": lab}
+        for xh in PROFILE_X_H:
+            g = d[np.isclose(d["x_H"], xh)]
+            for band, (z0, z1) in LOFT_BANDS.items():
+                b = g[(g["z_H"] >= z0) & (g["z_H"] <= z1)]
+                row[f"{band}_x{xh:g}"] = float((b[lab] / b["c_C0"]).mean()) if len(b) else np.nan
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def slab_interpolator(window, family, position, settings, k_factor):
@@ -114,7 +170,7 @@ def main():
         inputs[label] = window
         s = read_log_settings(window)
         dt_output = float(s["dT"]) * POUT
-        q = N_SOURCES / (dt_output * RELEASE_EVERY)
+        q = run_sources(run) / (dt_output * RELEASE_EVERY)
         k_factor = aij_concentration(1.0, u_h, H, q)
         print(f"{label}: window {window.name}, {s['n_snapshots']} snapshots, Q = {q:.0f} /s, u_H = {u_h:.3f} m/s, "
               f"slab {s['H_AVE']} m")
@@ -138,8 +194,15 @@ def main():
                     limit=1.0, cbar_label=r"$\log_{10}$(model / tunnel) of $c/C_0$",
                     title="AIJ Case H concentration: where the model is too high (red) or too low (blue); "
                           "+-0.3 = factor 2")
-    with pd.option_context("display.width", 160, "display.float_format", "{:.3f}".format):
+    board, loft = leaderboard(scores_df), lofting_table(table, labels)
+    board.to_csv(out_dir / "aij_conc_leaderboard.csv", index=False)
+    loft.to_csv(out_dir / "aij_conc_lofting.csv", index=False)
+    with pd.option_context("display.width", 200, "display.float_format", "{:.3f}".format):
         print(scores_df[["case", "plane", "n", "q", "FAC2", "FB", "NMSE"]].to_string(index=False))
+        print("\nLeaderboard (sorted by NMSE over all points):")
+        print(board.to_string(index=False))
+        print("\nModel/tunnel c/C0 on y/H = 0, ground band z/H <= 0.125 and roof band 0.5-1.125 (1 = tunnel):")
+        print(loft.to_string(index=False))
     write_manifest(out_dir, set_name, runs, inputs=inputs)
 
 
