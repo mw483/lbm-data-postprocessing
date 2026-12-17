@@ -34,6 +34,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-11-19 | [2026-11-19_lbm-to-vtk-converters.md](2026-11-19_lbm-to-vtk-converters.md) | Branch `feature/lbm-to-vtk`: `tools/lbm_to_vtk` package (`python -m tools.lbm_to_vtk particles / slices / map`) converts particle `.bin`, legacy CSV planes and map sets to `.vtp` / `.vti` / `.pvd` for Prometech's vis_e2e on mdx; one writer module, readers are the existing `data_loaders`. Synthetic tests only (8), not run on real data or opened in vis_e2e | `3404736` `8226c87` |
 | 2026-11-27 | [2026-11-27_aij-case-h-comparison.md](2026-11-27_aij-case-h-comparison.md) | Branch `analysis/aij-caseh`: AIJ Case H wind-tunnel data (CSV copies), loader with model coordinates, AIJ normalisation, scores q/FAC2/FB/NMSE; `compare_aij_inflow` and `compare_aij_concentration` for run set `aij_caseh_wm` (LSM with the w_m fix vs the old `wm = str->u_m`); slab reader accepts decimal positions (60.8m). Synthetic data only, not run on real data | `6db0bf2` `d400eb1` `b0f9321` |
 | 2026-11-27 | [2026-11-27_aij-wake-flow-ratio-maps.md](2026-11-27_aij-wake-flow-ratio-maps.md) | Branch `analysis/aij-caseh`: reader for LBM-city binary slices (`lbm_slice.py`), wake-flow comparison with the AIJ planes (u, v, w, rms, k, Han 2020 scores, difference maps), log10 model/tunnel concentration ratio maps, synthetic-file tests. Not run on real data | `8a8df42` `3a68f06` `9bb0fda` `6e5f4d6` |
+| 2026-12-17 | [2026-12-17_aij-sgs-groups.md](2026-12-17_aij-sgs-groups.md) | Branch `analysis/aij-sgs-groups`: `compare_aij_concentration` scores each of the 8 LSM SGS groups of one AIJ Case H run as a run (group window names, per-run `n_sources` for Q), new `aij_conc_leaderboard.csv` and `aij_conc_lofting.csv`, run set `aij_caseh_sgs` (DATE placeholder). Synthetic tests and the 2026-11-26 points only, not run on real sweep data | `0a26b9f` |
 
 ## Glossary
 
@@ -107,6 +108,8 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | log10 ratio map | Map of log10(model / tunnel) of c/C0 at the AIJ points; red = model too high, blue = too low, +-0.3 = factor 2 |
 | Plane mean | Average over the whole xy plane at one height (what the solver's `prof` files hold) |
 | q, FAC2, FB, NMSE | Validation scores: hit rate, share within a factor of two, fractional bias (> 0 model low), normalised mean square error |
+| SGS group | One of 8 LSM SGS settings (G0-G7) of the 2026-12-17 AIJ run: 500 particles per release, own C++ window `<s>-<e>_basic_<group>`; scored as a run |
+| Lofting | Plume sitting too high behind the building: model/tunnel c/C0 below 1 near the ground and above 1 in the roof band |
 | w_m fix | LBM-city branch `mikael/lsm-wm-fix`: the particle LSM reads the vertical mean wind from `str->w_m` (running mean of w) instead of `str->u_m` (the mean of u, a bug that put about 0.5 U^2 into the resolved TKE k_GS and weakened the SGS model); the old line is `wm = str->u_m` in `src/Cal_Particle.cu` |
 
 ## Inspecting the changes
