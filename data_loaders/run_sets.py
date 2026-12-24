@@ -18,7 +18,9 @@ from data_loaders.local_paths import REPO_ROOT
 
 RUN_SETS_FILE = REPO_ROOT / "run_sets.yaml"
 RUN_FOLDER_KEYS = ("output", "particle_postprocess", "particle_reduced")   # keys of a run given as explicit folders
-RUN_OPTION_KEYS = ("n_sources",)   # non-folder values a script may read from a run (n_sources: particles per release)
+RUN_OPTION_KEYS = ("n_sources", "source_first", "source_last")
+# non-folder values a script may read from a run: n_sources = particles per release; source_first/source_last =
+# source lines k (particle ID // 10000) of one LSM group of a sweep run (its line in lsm_groups.txt)
 MANIFEST_NAME = "runs.yaml"
 
 

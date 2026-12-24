@@ -55,45 +55,62 @@ sets:
       AIJ Case H SGS-setting sweep (LBM-city mikael/lsm-sgs-groups, case aij_caseh_640x352x192_sgs, 2026-12-17):
       one run, 8 LSM groups x 500 sources at the AIJ point, same flow for all. Each group is a run here, read from
       its run_basic.sh folder 1500-3000_basic_<group>; particle_reduced = reduce_particle_bins.py output of
-      the whole run (all groups mixed; split by source ID). Lab PC paths (kaka 2026-12-23/24).
+      the whole run (all groups mixed; split by source ID:
+      source_first/source_last = the group's lines of lsm_groups.txt). Lab PC paths (kaka 2026-12-23/24).
     runs:
       G0_present:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G0_present
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 1
+        source_last: 500
       G1_sgs_off:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G1_sgs_off
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 501
+        source_last: 1000
       G2_dedt:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G2_dedt
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 1001
+        source_last: 1500
       G3_clip4:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G3_clip4
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 1501
+        source_last: 2000
       G4_edge:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G4_edge
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 2001
+        source_last: 2500
       G5_all_clip4:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G5_all_clip4
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 2501
+        source_last: 3000
       G6_all_clip3:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G6_all_clip3
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 3001
+        source_last: 3500
       G7_all_clip245:
         output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
         particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G7_all_clip245
         particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
         n_sources: 500
+        source_first: 3501
+        source_last: 4000
