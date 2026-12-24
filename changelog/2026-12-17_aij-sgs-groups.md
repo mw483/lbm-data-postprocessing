@@ -65,3 +65,23 @@ python scripts/compare_aij_concentration.py --set aij_caseh_sgs
 ```
 
 The second command needs the `Z:` drive of Mikael's laptop. Output goes to `<figures>/aij_caseh_sgs/aij_concentration/`. To see the change: `git show -w 0a26b9f`.
+
+## Follow-up 1502e8d (2026-12-24)
+
+Kaka gave the lab PC paths of the finished sweep run's data (2026-12-23/24). This replaces what the sections above say about the `DATE` placeholder, the `Z:` drive and the run not being done.
+
+| File | Change | Why |
+|---|---|---|
+| [run_sets.yaml](../run_sets.yaml) | Set `aij_caseh_sgs`, all 8 groups. Root is `D:/lbm_results/aij_caseh_640x352x192_sgs/`. `output` is `<root>output`. `particle_postprocess` is `<root>postprocess_particle/1500-3000_basic_<group>`. These replace the `Z:/LBM-city/DATE_...` paths. New `particle_reduced: <root>particle_reduced` in every group. The description is updated to match. | The finished run's data is on the lab PC. |
+
+`particle_reduced` holds the `reduce_particle_bins.py` output (`snapshots/` and `reduced.npz`). It is one folder for the whole run, with all groups mixed. Split the groups by source ID when you use it.
+
+**Checked**: `get_run_set('aij_caseh_sgs')` loads. **Not checked**: the files on the lab PC.
+
+How to check, on the lab PC (no path editing needed):
+
+```sh
+python scripts/compare_aij_concentration.py --set aij_caseh_sgs
+```
+
+To see the change: `git show -w 1502e8d`.
