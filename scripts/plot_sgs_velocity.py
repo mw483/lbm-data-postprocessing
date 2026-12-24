@@ -9,7 +9,7 @@ Figures, in --out (default: the folder of the npz):
     What: pdf of xi = (u_s - cell mean) / cell rms per component (u, v, w), one line per group, log scale, with
       the standard Gaussian (black dashed) and the cut levels 2.449 (present limit) and 3.29 (0.1 %) dotted.
     Why: a Gaussian is a parabola on this log scale; a cut-off, a pile-up at the cap or heavy tails show at once.
-    Reference: standard normal (the model's increments are Gaussian; Thomson 1987). Units: dimensionless; pdf per
+    Reference: standard normal (the model's increments are Gaussian; Thomson 1987 [U]). Units: dimensionless; pdf per
       unit xi; sample = the reducer's outputs and region.
   sgs_tail_share.png
     What: share of particles with |xi| > k against k, per group, rows = regions, columns = components; the

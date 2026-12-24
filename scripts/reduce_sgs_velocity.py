@@ -30,9 +30,11 @@ Limits (state them with the numbers): sigma still varies inside a cell and in ti
   particles (cells with fewer than --min-count particles are left out and counted). The stored velocity is a
   sample at the output times, not every step; for a steady process the share of time beyond k sigma is the same.
   The exact per-step limiter count needs a counter in the solver (proposed, not built).
+  The solver limits each component on its own (Random_SGS_Velocity_Energy is called once per u, v, w), so
+  the shares are per component; the share of particles with any component beyond k is up to 3 times larger.
   A capped group's cell rms is below its sigma (the tails are cut), so its cut-off shows a little above k in
   xi (a Gaussian clipped at 2.449 sigma has rms 0.99 sigma: the pile-up sits near xi = 2.48).
-Reference: standard normal distribution (the LSM draws Gaussian increments; Thomson 1987 well-mixed condition
+Reference: standard normal distribution (the LSM draws Gaussian increments; Thomson 1987 [U] well-mixed condition
   for Gaussian turbulence). No published value for this flow.
 Units: xi is dimensionless (per cell); cell rms in m/s. Sample: outputs --first to --last every --stride, particles
   in the box --x-range/--y-range/--z-range (m); halves = first and second half of the outputs (noise estimate).

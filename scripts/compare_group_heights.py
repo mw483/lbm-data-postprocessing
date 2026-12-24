@@ -8,9 +8,11 @@ Purpose: comparison between the SGS settings of one run (LBM-city case aij_caseh
   themselves, without the concentration grid of the C++ pass:
   1. near the wall: does a group keep more of its particles in the lowest metres (accumulation)?
   2. downstream: does a group carry its particles higher (lofting, the known AIJ problem)?
-  The comparisons that answer the professor: G0 (reject at 2.449 sigma) vs G7 (clip at the same 2.449 sigma, with
-  the other fixes); G7 vs G6 vs G5 (clip at 2.449, 3, 4 sigma: sensitivity to the cap level); G1 (no SGS) as
-  the largest change any cap could make.
+  Comparisons: G0 (present: reject at 2.449 sigma) vs G7 (clip at the same 2.449 sigma, but also de/dt along
+  the path and edge e), so G0-G7 mixes the three changes; G2 (de/dt only) and G4 (edge only) show two of them
+  alone, and G3 (clip at 4 sigma only) vs G0 the limiter alone (type and level together). G7 vs G6 vs G5 (all
+  fixes, clip at 2.449, 3, 4 sigma): sensitivity to the cap level. G1 (no SGS): the largest change any cap
+  could make.
 
 Input: <particle_reduced>/snapshots/snap_<n>.npz of scripts/reduce_particle_bins.py (x, y, z, id of a fixed
   hash-chosen fraction of all particles, every few outputs). All groups are in the same snapshots; a particle's
