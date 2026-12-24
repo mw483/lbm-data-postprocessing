@@ -21,7 +21,7 @@ to show, the others are for our interpretation:
       cell rms.
   sgs_rms_profile.png / .csv  (main figure, kaka 2026-12-24: raw quantity, read like a wind profile)
     What: the typical size of the random (SGS) velocity, rms of u_s, v_s, w_s [m/s] = sqrt(mean of u_s^2) over
-      all particles of a group at that height, against height, in the far wake (x/H --profile-x, default 1.5-5,
+      the particles of a group at that height (those with all three SGS components exactly 0 are left out: G1), against height, in the far wake (x/H --profile-x, default 1.5-5,
       y = the reducer box). One line per group (G0 thick black), roof height dotted.
     Why: a limiter that removes energy shows as a lower line than the group without it; a setting that adds
       energy (e.g. de/dt along the path) as a higher one. The limiter's purpose is to touch the velocities as
@@ -30,8 +30,8 @@ to show, the others are for our interpretation:
       comparison between groups. Units: m/s; height in m; 4 m layers (reducer cells); all outputs read.
   sgs_fast_share.png / .csv
     What: per group, the % of particles in --share-region (default far_wake) whose --share-component (default
-      w) SGS velocity is more than 3 times the typical value of its neighbourhood (the rms of its 8x16x4 m
-      cell). Horizontal line: 0.27 %, what a bell curve (Gaussian) gives. Error bars: the two halves of the run.
+      w) SGS velocity differs from its neighbourhood mean by more than 3 times the typical value there (mean and
+      rms of its 8x16x4 m cell; cells with fewer than the reducer's --min-count particles left out). Horizontal line: 0.27 %, what a bell curve (Gaussian) gives. Error bars: the two halves of the run.
     Why: one number per group for "how often are particles very fast"; a perfect bell curve sits on the line.
     Reference: Gaussian 0.27 % beyond 3 sigma. Caveat: the cell rms is not the particle's own sigma (e varies
       inside the cell), which raises every bar; compare the bars with each other, not only with the line.

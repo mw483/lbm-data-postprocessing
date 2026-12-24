@@ -36,6 +36,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-11-27 | [2026-11-27_aij-wake-flow-ratio-maps.md](2026-11-27_aij-wake-flow-ratio-maps.md) | Branch `analysis/aij-caseh`: reader for LBM-city binary slices (`lbm_slice.py`), wake-flow comparison with the AIJ planes (u, v, w, rms, k, Han 2020 scores, difference maps), log10 model/tunnel concentration ratio maps, synthetic-file tests. Not run on real data | `8a8df42` `3a68f06` `9bb0fda` `6e5f4d6` |
 | 2026-12-17 | [2026-12-17_aij-sgs-groups.md](2026-12-17_aij-sgs-groups.md) | Branch `analysis/aij-sgs-groups`: `compare_aij_concentration` scores each of the 8 LSM SGS groups of one AIJ Case H run as a run (group window names, per-run `n_sources` for Q), new `aij_conc_leaderboard.csv` and `aij_conc_lofting.csv`, run set `aij_caseh_sgs`. Synthetic tests and the 2026-11-26 points only, not run on real sweep data. Follow-up: run set on the lab PC paths with `particle_reduced`; files there not checked | `0a26b9f` `1502e8d` |
 | 2026-12-24 | [2026-12-24_sgs-group-analyses.md](2026-12-24_sgs-group-analyses.md) | Branch `analysis/aij-sgs-groups`: `compare_group_heights.py` (near-ground share and height of each SGS group's particles) and `reduce_sgs_velocity.py` + `plot_sgs_velocity.py` (is the SGS velocity Gaussian, share beyond k sigma); `source_first`/`source_last` in `aij_caseh_sgs`. Synthetic data only, not run on real data or TSUBAME | `ef5ed2f` |
+| 2026-12-24 | [2026-12-24_sgs-simple-plots.md](2026-12-24_sgs-simple-plots.md) | Branch `analysis/aij-sgs-groups`: two simple figures in `plot_sgs_velocity.py`: SGS velocity rms against height (m/s, far wake x/H 1.5-5) and share of very fast particles per group; old figures kept, no reducer rerun needed. Synthetic data only, not checked on real data | `04cee6c` |
 
 ## Glossary
 
@@ -118,6 +119,8 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | Tail share | Share of samples with abs(xi) > k |
 | Skewness, kurtosis | Asymmetry and tail weight of a distribution; a Gaussian has 0 and 3 |
 | Snapshot | Reducer file `snap_<n>.npz`: position and ID of a fixed fraction of particles at one output |
+| Far wake | The region behind the building at x/H 1.5-5 from the leeward wall |
+| Cell rms | Standard deviation of the stored SGS velocity of one group in one 8 x 16 x 4 m cell; stands in for the particle's sigma |
 
 ## Inspecting the changes
 
