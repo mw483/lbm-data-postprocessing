@@ -35,6 +35,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-11-27 | [2026-11-27_aij-case-h-comparison.md](2026-11-27_aij-case-h-comparison.md) | Branch `analysis/aij-caseh`: AIJ Case H wind-tunnel data (CSV copies), loader with model coordinates, AIJ normalisation, scores q/FAC2/FB/NMSE; `compare_aij_inflow` and `compare_aij_concentration` for run set `aij_caseh_wm` (LSM with the w_m fix vs the old `wm = str->u_m`); slab reader accepts decimal positions (60.8m). Synthetic data only, not run on real data | `6db0bf2` `d400eb1` `b0f9321` |
 | 2026-11-27 | [2026-11-27_aij-wake-flow-ratio-maps.md](2026-11-27_aij-wake-flow-ratio-maps.md) | Branch `analysis/aij-caseh`: reader for LBM-city binary slices (`lbm_slice.py`), wake-flow comparison with the AIJ planes (u, v, w, rms, k, Han 2020 scores, difference maps), log10 model/tunnel concentration ratio maps, synthetic-file tests. Not run on real data | `8a8df42` `3a68f06` `9bb0fda` `6e5f4d6` |
 | 2026-12-17 | [2026-12-17_aij-sgs-groups.md](2026-12-17_aij-sgs-groups.md) | Branch `analysis/aij-sgs-groups`: `compare_aij_concentration` scores each of the 8 LSM SGS groups of one AIJ Case H run as a run (group window names, per-run `n_sources` for Q), new `aij_conc_leaderboard.csv` and `aij_conc_lofting.csv`, run set `aij_caseh_sgs`. Synthetic tests and the 2026-11-26 points only, not run on real sweep data. Follow-up: run set on the lab PC paths with `particle_reduced`; files there not checked | `0a26b9f` `1502e8d` |
+| 2026-12-24 | [2026-12-24_sgs-group-analyses.md](2026-12-24_sgs-group-analyses.md) | Branch `analysis/aij-sgs-groups`: `compare_group_heights.py` (near-ground share and height of each SGS group's particles) and `reduce_sgs_velocity.py` + `plot_sgs_velocity.py` (is the SGS velocity Gaussian, share beyond k sigma); `source_first`/`source_last` in `aij_caseh_sgs`. Synthetic data only, not run on real data or TSUBAME | `ef5ed2f` |
 
 ## Glossary
 
@@ -111,6 +112,12 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | SGS group | One of 8 LSM SGS settings (G0-G7) of the 2026-12-17 AIJ run: 500 particles per release, own C++ window `<s>-<e>_basic_<group>`; scored as a run |
 | Lofting | Plume sitting too high behind the building: model/tunnel c/C0 below 1 near the ground and above 1 in the roof band |
 | w_m fix | LBM-city branch `mikael/lsm-wm-fix`: the particle LSM reads the vertical mean wind from `str->w_m` (running mean of w) instead of `str->u_m` (the mean of u, a bug that put about 0.5 U^2 into the resolved TKE k_GS and weakened the SGS model); the old line is `wm = str->u_m` in `src/Cal_Particle.cu` |
+| Velocity limiter | Artificial bound on the particle SGS velocity (in sigma). The present one rejects an update beyond 2 sqrt(e) = 2.449 sigma and keeps the old velocity; "clip" sets the velocity to the bound |
+| sigma (SGS) | Standard deviation of one SGS velocity component, sqrt(2e/3), with e the SGS turbulent kinetic energy |
+| xi | SGS velocity standardised by the mean and rms of its group and cell: (u_s - cell mean) / cell rms |
+| Tail share | Share of samples with abs(xi) > k |
+| Skewness, kurtosis | Asymmetry and tail weight of a distribution; a Gaussian has 0 and 3 |
+| Snapshot | Reducer file `snap_<n>.npz`: position and ID of a fixed fraction of particles at one output |
 
 ## Inspecting the changes
 
