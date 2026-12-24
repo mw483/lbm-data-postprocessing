@@ -101,7 +101,10 @@ def test_reduce_sgs_velocity_gaussian_and_clip(tmp_path):
 
     psv = _load("plot_sgs_velocity")
     psv.main(["--npz", str(out_dir / "sgs_velocity.npz"), "--out", str(tmp_path / "fig"), "--profile-x", "0", "1.5",
-              "--share-region", "box"])
+              "--share-region", "box", "--stations", "0.25", "0.5", "1", "--station-groups", "A_gauss", "B_clip"])
+    st = pd.read_csv(tmp_path / "fig" / "sgs_rms_stations.csv")
+    one = st[(st["group"] == "A_gauss") & (st["x_H"] == 0.5) & (st["z"] == 2.0)].iloc[0]
+    assert one["rms_v"] == pytest.approx(0.05, rel=0.1)
     prof = pd.read_csv(tmp_path / "fig" / "sgs_rms_profile.csv")
     low = prof[(prof["group"] == "A_gauss") & (prof["z"] == 2.0)].iloc[0]
     assert low["rms_w"] == pytest.approx(0.05, rel=0.03)            # sigma 0.05 m/s in the lowest 4 m layer

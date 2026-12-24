@@ -24,7 +24,7 @@ Run:  python scripts/compare_aij_concentration.py --set aij_caseh_wm
       python scripts/compare_aij_concentration.py --set aij_caseh_sgs     (8 LSM groups of one run, 2026-12-17)
 Writes <figures>/<set>/aij_concentration/: aij_conc_points.csv, aij_conc_scores.csv, aij_conc_centreline.png,
 aij_conc_scatter.png, aij_conc_vertical.png, aij_conc_ratio_map.png, aij_conc_leaderboard.csv,
-aij_conc_lofting.csv, runs.yaml.
+aij_conc_lofting.csv, aij_conc_far.png, aij_conc_far.csv, runs.yaml.
 
 LSM groups (LBM-city mikael/lsm-sgs-groups, case aij_caseh_640x352x192_sgs): each group of one run is its own
   "run" in run_sets.yaml, with the same output folder, particle_postprocess = its "<s>-<e>_basic_<group>" folder
@@ -43,6 +43,15 @@ aij_conc_lofting.csv: model/tunnel c/C0 on the centre plane y/H = 0 at x/H 0.25,
   number for it per setting, which the overall scores mix with the near-source points. Reference: tunnel = 1;
   no published threshold. Units: ratio of c/C0, arithmetic mean of point ratios in each band.
 
+aij_conc_far.png / aij_conc_far.csv (kaka 2026-12-24): the model further downstream than the tunnel measured.
+  What: c/C0 of every run on the centre plane y/H = 0 against height (top row) and at the ground plane
+  z/H = 0.0625 across the wake (bottom row), at x/H = FAR_X_H (1.5, 2, 3); tunnel points where they exist
+  (only x/H = 1.5: the AIJ concentrations end there).
+  Why: comparison between runs (SGS settings) where the plume has left the building's wake region; whether
+  the settings spread apart downstream. Reference: none beyond x/H 1.5 (model-only; the AIJ data has
+  velocities at x/H 2 but no concentrations). Units: c/C0 as above; heights at the xz slab cell centres
+  (2 m), lateral at the xy slab cell centres; same window as the other figures.
+
 aij_conc_ratio_map.png: where the bias sits. Each AIJ point coloured by log10(model / tunnel) (both clipped
   below at FAC2_THRESHOLD, so points where both are near zero are white), one panel per run and plane; red =
   model too high, blue = too low, +-0.3 = factor two, colours saturate at a factor 10.
@@ -54,7 +63,7 @@ import numpy as np
 import pandas as pd
 from scipy.interpolate import RegularGridInterpolator
 
-from data_loaders.aij_case_h import H_MODEL, Y_CENTRE, read_planes
+from data_loaders.aij_case_h import H_MODEL, X_LEEWARD, Y_CENTRE, read_planes
 from data_loaders.lbm_output import period_mean_profile
 from data_loaders.local_paths import load_local_paths, particle_postprocess_dir, wind_dir
 import re
@@ -83,6 +92,8 @@ XY_PLANES = {"z0.0625": 4.0, "z0.25": 16.0, "z0.5": 32.0}
 XZ_PLANE = ("y0", Y_CENTRE)
 CENTRELINE_PLANE = "z0.0625"        # ground-level plane for the centreline plot
 PROFILE_X_H = [0.25, 0.5, 1.0, 1.5] # x/H of the vertical profiles (plane y0)
+FAR_X_H = [1.5, 2.0, 3.0]           # x/H of aij_conc_far.png (model only beyond 1.5)
+FAR_ZMAX_H, FAR_YMAX_H = 1.5, 1.0   # height and half-width of aij_conc_far.png
 # "<s>-<e>_basic" or a group's "<s>-<e>_basic_<group>" (run_basic.sh with lsm.groups, LBM-city 2026-12-17)
 WINDOW_OR_GROUP_DIR = re.compile(r"^\d+-\d+_basic(_[A-Za-z0-9_.-]+)?$")
 LOFT_BANDS = {"ground": (0.0, 0.125), "roof": (0.5, 1.125)}   # z/H bands of aij_conc_lofting.csv
@@ -154,6 +165,57 @@ def model_at_points(window, settings, k_factor, points):
     return out
 
 
+def far_profiles(window, settings, k_factor, label):
+    """Model c/C0 at FAR_X_H: vertical on the y0 xz slab and lateral on the ground xy slab (long table)."""
+    dx = settings["dX"]
+    fz = slab_interpolator(window, "xz", XZ_PLANE[1], settings, k_factor)
+    fy = slab_interpolator(window, "xy", XY_PLANES[CENTRELINE_PLANE], settings, k_factor)
+    z = np.arange(dx / 2, FAR_ZMAX_H * H + dx / 2, dx)
+    y = np.arange(XZ_PLANE[1] - FAR_YMAX_H * H + dx / 2, XZ_PLANE[1] + FAR_YMAX_H * H, dx)
+    rows = []
+    for xh in FAR_X_H:
+        x = X_LEEWARD + xh * H
+        for zz, v in zip(z, fz(np.column_stack([z, np.full_like(z, x)]))):
+            rows.append({"case": label, "profile": "vertical", "x_H": xh, "z_H": zz / H, "y_H": 0.0, "model": v})
+        for yy, v in zip(y, fy(np.column_stack([y, np.full_like(y, x)]))):
+            rows.append({"case": label, "profile": "lateral", "x_H": xh, "z_H": XY_PLANES[CENTRELINE_PLANE] / H,
+                         "y_H": (yy - XZ_PLANE[1]) / H, "model": v})
+    return pd.DataFrame(rows)
+
+
+def plot_far(far, table, labels, save):
+    """aij_conc_far.png: vertical (top) and ground lateral (bottom) c/C0 at FAR_X_H, tunnel where measured."""
+    fig, axes = plt.subplots(2, len(FAR_X_H), figsize=(3.4 * len(FAR_X_H), 7.5), squeeze=False)
+    for j, xh in enumerate(FAR_X_H):
+        top, bot = axes[0][j], axes[1][j]
+        tv = table[(table["plane"] == XZ_PLANE[0]) & np.isclose(table["x_H"], xh)].sort_values("z_H")
+        tl = table[(table["plane"] == CENTRELINE_PLANE) & np.isclose(table["x_H"], xh)].sort_values("y_H")
+        if len(tv):
+            top.plot(tv["c_C0"], tv["z_H"], "ko", label="AIJ wind tunnel")
+        if len(tl):
+            bot.plot(tl["y_H"], tl["c_C0"], "ko", label="AIJ wind tunnel")
+        for lab in labels:
+            v = far[(far["case"] == lab) & (far["profile"] == "vertical") & (far["x_H"] == xh)]
+            l = far[(far["case"] == lab) & (far["profile"] == "lateral") & (far["x_H"] == xh)]
+            if not (v["model"] > 0).any():
+                continue
+            top.plot(v["model"], v["z_H"], "-", label=lab)
+            bot.plot(l["y_H"], l["model"], "-", label=lab)
+        top.set_xscale("log"); top.set_xlabel(r"$c/C_0$"); top.set_title(f"x/H = {xh:g}, y/H = 0")
+        top.axhline(1.0, color="0.6", ls=":", lw=0.8)
+        bot.set_xlabel("y/H"); bot.set_title(f"x/H = {xh:g}, z/H = 0.0625")
+        for ax in (top, bot):
+            ax.grid(True, which="both", linestyle=":", alpha=0.5)
+    axes[0][0].set_ylabel("z/H (dotted: roof)")
+    axes[1][0].set_ylabel(r"$c/C_0$")
+    axes[0][0].legend(frameon=False, fontsize=7)
+    fig.suptitle("model beyond the tunnel data (AIJ concentrations end at x/H = 1.5)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(save, dpi=200)
+    plt.close(fig)
+    print(f"[SUCCESS] Figure saved to: {save}")
+
+
 def main():
     set_name, runs = parse_set_args(__doc__)
     paths = load_local_paths()
@@ -162,7 +224,7 @@ def main():
     aij = aij[aij["c_C0"].notna()].reset_index(drop=True)
 
     table = aij[["plane", "x_H", "y_H", "z_H", "x", "y", "z", "c_C0", "sigma_c_C0"]].copy()
-    score_rows, inputs = [], {}
+    score_rows, inputs, far = [], {}, []
     for label, run in runs.items():
         prof, _ = period_mean_profile(wind_dir(paths, run), T_START, T_END)
         _, u_h = normalised_profile(prof, H)
@@ -175,6 +237,7 @@ def main():
         print(f"{label}: window {window.name}, {s['n_snapshots']} snapshots, Q = {q:.0f} /s, u_H = {u_h:.3f} m/s, "
               f"slab {s['H_AVE']} m")
         table[label] = model_at_points(window, s, k_factor, aij).to_numpy()
+        far.append(far_profiles(window, s, k_factor, label))
         for plane in ["all"] + sorted(aij["plane"].unique()):
             sel = slice(None) if plane == "all" else (aij["plane"] == plane)
             obs = np.clip(table.loc[sel, "c_C0"], 0.0, None)       # tunnel background noise can be slightly < 0
@@ -190,6 +253,9 @@ def main():
     plot_centreline(table, labels, out_dir / "aij_conc_centreline.png")
     plot_scatter(table, labels, out_dir / "aij_conc_scatter.png")
     plot_vertical(table, labels, out_dir / "aij_conc_vertical.png")
+    far = pd.concat(far, ignore_index=True)
+    far.to_csv(out_dir / "aij_conc_far.csv", index=False)
+    plot_far(far, table, labels, out_dir / "aij_conc_far.png")
     plot_point_maps(table, labels, [XZ_PLANE[0]] + list(XY_PLANES), log_ratio, out_dir / "aij_conc_ratio_map.png",
                     limit=1.0, cbar_label=r"$\log_{10}$(model / tunnel) of $c/C_0$",
                     title="AIJ Case H concentration: where the model is too high (red) or too low (blue); "

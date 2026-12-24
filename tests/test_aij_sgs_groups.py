@@ -52,3 +52,21 @@ def test_run_set_option_keys(tmp_path):
     p.write_text("sets:\n  s:\n    runs:\n      g: {n_sources: 500}\n")
     with pytest.raises(ValueError):
         load_run_sets(p)
+
+
+def test_far_profiles_and_plot(tmp_path):
+    """aij_conc_far: model profiles read at x/H 1.5, 2, 3 from constant slabs give the constant everywhere."""
+    from data_loaders.particle_postprocess import metres_label
+    from physics_core.particle_density import concentration, slab_cell_volume
+    nx, ny, nz = 640, 352, 192
+    np.savetxt(tmp_path / f"xy_number_density_{metres_label(4.0)}m.csv", np.full((ny, nx), 8), fmt="%d", delimiter=",")
+    np.savetxt(tmp_path / f"xz_number_density_{metres_label(352.0)}m.csv", np.full((nz, nx), 8), fmt="%d", delimiter=",")
+    s = {"dX": 2.0, "H_AVE": 2.0, "n_snapshots": 4}
+    far = cac.far_profiles(tmp_path, s, 1.0, "G0")
+    expect = concentration(np.array([[8]]), 4, slab_cell_volume(2.0, 2.0))[0, 0]
+    assert set(far["x_H"]) == set(cac.FAR_X_H)
+    assert np.allclose(far["model"], expect)
+    assert far[far["profile"] == "vertical"]["z_H"].max() <= cac.FAR_ZMAX_H + 1e-9
+    table = pd.DataFrame({"plane": ["y0"], "x_H": [1.5], "y_H": [0.0], "z_H": [0.5], "c_C0": [1.0], "G0": [1.0]})
+    cac.plot_far(far, table, ["G0"], tmp_path / "far.png")
+    assert (tmp_path / "far.png").exists()
