@@ -89,3 +89,7 @@ To see the change: `git show -w 982520d`.
 ## Follow-up (scale bar)
 
 `nice_scale` now rounds up (1, 2 or 5 x 10^n not below the largest rms), so no station profile is wider than the scale bar, which is 0.8 of the closest station gap. Before, it could round down (0.34 m/s gave a 0.2 m/s bar) and a profile could cross the next station line.
+
+## Follow-up (colours in aij_conc_far.png)
+
+Bug found on kaka's real figure: `plot_far` skipped a run with no positive value in a panel (G1, SGS off, at x/H 2 and 3) and so shifted the colour cycle for the runs after it, so at x/H 2 and 3 every line from G2 on had the colour of the run before (red G3 showed G4). Each run now has a fixed colour. The CSV was not affected: from it, G0 and G4 are the low pair at all three stations.

@@ -186,6 +186,8 @@ def far_profiles(window, settings, k_factor, label):
 def plot_far(far, table, labels, save):
     """aij_conc_far.png: vertical (top) and ground lateral (bottom) c/C0 at FAR_X_H, tunnel where measured."""
     fig, axes = plt.subplots(2, len(FAR_X_H), figsize=(3.4 * len(FAR_X_H), 7.5), squeeze=False)
+    cyc = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    col = {lab: cyc[i % len(cyc)] for i, lab in enumerate(labels)}   # fixed per run: skipped panels keep colours
     for j, xh in enumerate(FAR_X_H):
         top, bot = axes[0][j], axes[1][j]
         tv = table[(table["plane"] == XZ_PLANE[0]) & np.isclose(table["x_H"], xh)].sort_values("z_H")
@@ -199,8 +201,8 @@ def plot_far(far, table, labels, save):
             l = far[(far["case"] == lab) & (far["profile"] == "lateral") & (far["x_H"] == xh)]
             if not (v["model"] > 0).any():
                 continue
-            top.plot(v["model"], v["z_H"], "-", label=lab)
-            bot.plot(l["y_H"], l["model"], "-", label=lab)
+            top.plot(v["model"], v["z_H"], "-", color=col[lab], label=lab)
+            bot.plot(l["y_H"], l["model"], "-", color=col[lab], label=lab)
         top.set_xscale("log"); top.set_xlabel(r"$c/C_0$"); top.set_title(f"x/H = {xh:g}, y/H = 0")
         top.axhline(1.0, color="0.6", ls=":", lw=0.8)
         bot.set_xlabel("y/H"); bot.set_title(f"x/H = {xh:g}, z/H = 0.0625")
