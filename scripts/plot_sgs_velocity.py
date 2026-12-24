@@ -216,12 +216,12 @@ def plot_rms_profile(d, names, keep, x_range_h, x_wall, h, out):
 
 
 def nice_scale(v):
-    """A round number near v (1, 2 or 5 x 10^n)."""
+    """The smallest round number (1, 2 or 5 x 10^n) not below v, so no profile is wider than the scale bar."""
     if not v > 0:
         return 1.0
     e = math.floor(math.log10(v))
     m = v / 10 ** e
-    return (1 if m < 1.5 else 2 if m < 3.5 else 5) * 10 ** e
+    return (1 if m <= 1 else 2 if m <= 2 else 5 if m <= 5 else 10) * 10 ** e
 
 
 def plot_rms_stations(d, names, groups, stations, width, y_half, x_wall, h, out, y_centre=352.0):
