@@ -100,6 +100,15 @@ def test_reduce_sgs_velocity_gaussian_and_clip(tmp_path):
     assert s[s["group"] == "gaussian"]["beyond_3.29"].iloc[0] == pytest.approx(1.0e-3, rel=0.01)
 
     psv = _load("plot_sgs_velocity")
-    psv.main(["--npz", str(out_dir / "sgs_velocity.npz"), "--out", str(tmp_path / "fig")])
+    psv.main(["--npz", str(out_dir / "sgs_velocity.npz"), "--out", str(tmp_path / "fig"), "--profile-x", "0", "1.5",
+              "--share-region", "box"])
+    prof = pd.read_csv(tmp_path / "fig" / "sgs_rms_profile.csv")
+    low = prof[(prof["group"] == "A_gauss") & (prof["z"] == 2.0)].iloc[0]
+    assert low["rms_w"] == pytest.approx(0.05, rel=0.03)            # sigma 0.05 m/s in the lowest 4 m layer
+    top = prof[(prof["group"] == "A_gauss") & (prof["z"] == 62.0)].iloc[0]
+    assert top["rms_u"] == pytest.approx(0.05 + 0.01 * 15, rel=0.03)
+    share = pd.read_csv(tmp_path / "fig" / "sgs_fast_share.csv").set_index("group")
+    assert share.loc["A_gauss", "percent"] == pytest.approx(0.27, rel=0.3)
+    assert share.loc["B_clip", "percent"] == 0.0
     assert (tmp_path / "fig" / "sgs_tail_share.png").exists()
     assert (tmp_path / "fig" / "sgs_xi_pdf_box.png").exists()

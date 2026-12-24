@@ -4,7 +4,8 @@ LSM group sweep: plots of the standardised SGS velocity distribution written by 
 Purpose, method and limits: see the docstring of scripts/reduce_sgs_velocity.py (professor 2026-12-24: the SGS
   velocity should stay Gaussian; the limiter should touch ~0.1 % of the particles, not ~1 %).
 
-Figures, in --out (default: the folder of the npz):
+Figures, in --out (default: the folder of the npz); sgs_rms_profile and sgs_fast_share are the simple ones
+to show, the others are for our interpretation:
   sgs_xi_pdf_<region>.png
     What: pdf of xi = (u_s - cell mean) / cell rms per component (u, v, w), one line per group, log scale, with
       the standard Gaussian (black dashed) and the cut levels 2.449 (present limit) and 3.29 (0.1 %) dotted.
@@ -18,11 +19,28 @@ Figures, in --out (default: the folder of the npz):
       Groups that clip only at 4 sigma (G3, G5) show the would-be share at lower k.
     Reference: Gaussian 4.6 %, 1.4 %, 0.27 %, 0.10 %, 0.006 % at k = 2, 2.449, 3, 3.29, 4. Units: fraction; k in
       cell rms.
+  sgs_rms_profile.png / .csv  (main figure, kaka 2026-12-24: raw quantity, read like a wind profile)
+    What: the typical size of the random (SGS) velocity, rms of u_s, v_s, w_s [m/s] = sqrt(mean of u_s^2) over
+      all particles of a group at that height, against height, in the far wake (x/H --profile-x, default 1.5-5,
+      y = the reducer box). One line per group (G0 thick black), roof height dotted.
+    Why: a limiter that removes energy shows as a lower line than the group without it; a setting that adds
+      energy (e.g. de/dt along the path) as a higher one. The limiter's purpose is to touch the velocities as
+      little as possible, so a good setting should not move this profile.
+    Reference: none published for this flow (the model's own target is sigma = sqrt(2e/3), e not saved);
+      comparison between groups. Units: m/s; height in m; 4 m layers (reducer cells); all outputs read.
+  sgs_fast_share.png / .csv
+    What: per group, the % of particles in --share-region (default far_wake) whose --share-component (default
+      w) SGS velocity is more than 3 times the typical value of its neighbourhood (the rms of its 8x16x4 m
+      cell). Horizontal line: 0.27 %, what a bell curve (Gaussian) gives. Error bars: the two halves of the run.
+    Why: one number per group for "how often are particles very fast"; a perfect bell curve sits on the line.
+    Reference: Gaussian 0.27 % beyond 3 sigma. Caveat: the cell rms is not the particle's own sigma (e varies
+      inside the cell), which raises every bar; compare the bars with each other, not only with the line.
   sgs_velocity_summary.csv: the reducer's table again (skewness, kurtosis, shares beyond k, zero share).
 
 Run:  python scripts/plot_sgs_velocity.py --npz <folder>/sgs_velocity/sgs_velocity.npz
 """
 import argparse
+import csv
 import json
 import math
 import sys
@@ -44,6 +62,11 @@ def parse_args(argv=None):
     p.add_argument("--npz", required=True, help="sgs_velocity.npz of reduce_sgs_velocity.py")
     p.add_argument("--out", default=None, help="output folder (default: the folder of the npz)")
     p.add_argument("--skip-group", action="append", default=[], help="group name to leave out (repeat)")
+    p.add_argument("--profile-x", type=float, nargs=2, default=(1.5, 5.0), help="x/H range of the rms profile")
+    p.add_argument("--x-wall", type=float, default=544.0, help="leeward wall x [m] (x/H = 0)")
+    p.add_argument("--H", type=float, default=64.0, help="building height [m]")
+    p.add_argument("--share-region", default="far_wake", help="region of the fast-particle bar chart")
+    p.add_argument("--share-component", default="w", choices=COMPONENTS, help="component of the bar chart")
     return p.parse_args(argv)
 
 
@@ -121,6 +144,97 @@ def plot_tail(d, names, keep, path):
     plt.close(fig)
 
 
+def rms_profile(d, x_range_h, x_wall, h):
+    """{group index: (z centres [m], rms [3] per z [m/s], n per z)} over the cells with x/H in x_range_h."""
+    nx, ny, nz = (int(v) for v in d["grid_n"])
+    lo, dd = d["grid_lo"], d["grid_d"]
+    xc_h = (lo[0] + (np.arange(nx) + 0.5) * dd[0] - x_wall) / h
+    zc = lo[2] + (np.arange(nz) + 0.5) * dd[2]
+    sel_x = (xc_h >= x_range_h[0]) & (xc_h < x_range_h[1])
+    n = d["cell_n"].reshape(-1, nz, ny, nx)                               # flat = i + nx (j + ny k)
+    mean = np.nan_to_num(d["cell_mean"]).reshape(-1, nz, ny, nx, 3)
+    rms = np.nan_to_num(d["cell_rms"]).reshape(-1, nz, ny, nx, 3)
+    sq = (rms ** 2 + mean ** 2) * n[..., None]                            # sum of u_s^2 per cell
+    out = {}
+    for g in range(n.shape[0]):
+        nn = n[g][:, :, sel_x].sum(axis=(1, 2))
+        s2 = sq[g][:, :, sel_x, :].sum(axis=(1, 2))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out[g] = (zc, np.sqrt(s2 / nn[:, None]), nn)
+    return out
+
+
+def plot_rms_profile(d, names, keep, x_range_h, x_wall, h, out):
+    prof = rms_profile(d, x_range_h, x_wall, h)
+    col = colours(names)
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.8), sharey=True)
+    rows = []
+    for gi in keep:
+        zc, r, nn = prof[gi]
+        ok = nn > 0
+        if not ok.any() or not np.nanmax(r[ok]) > 0:
+            continue
+        for i, ax in enumerate(axes):
+            ax.plot(r[ok, i], zc[ok], "-o", ms=2.5, color=col[names[gi]], lw=2.0 if gi == 0 else 1.0,
+                    label=names[gi])
+        rows += [{"group": names[gi], "z": z, "n": int(c), "rms_u": a, "rms_v": b, "rms_w": w}
+                 for z, c, (a, b, w) in zip(zc[ok], nn[ok], r[ok])]
+    for i, ax in enumerate(axes):
+        ax.axhline(h, color="0.5", ls=":", lw=0.8)
+        ax.set_xlabel(f"rms of {COMPONENTS[i]}_sgs [m/s]")
+        ax.set_xlim(left=0)
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("height z [m] (dotted: roof)")
+    axes[-1].legend(fontsize=7)
+    fig.suptitle(f"typical random (SGS) velocity against height, x/H {x_range_h[0]:g}-{x_range_h[1]:g} behind the building",
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(out / "sgs_rms_profile.png", dpi=150)
+    plt.close(fig)
+    with open(out / "sgs_rms_profile.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["group", "z", "n", "rms_u", "rms_v", "rms_w"])
+        w.writeheader()
+        w.writerows(rows)
+
+
+def plot_fast_share(d, names, keep, region, component, out, k=3.0):
+    regions = [str(r) for r in d["region_names"]]
+    if region not in regions:
+        print(f"[WARNING] region {region} not in the npz ({', '.join(regions)}); no sgs_fast_share.png")
+        return
+    ri, ci = regions.index(region), COMPONENTS.index(component)
+    qi = int(np.argmin(np.abs(d["k_list"] - k)))
+    col = colours(names)
+    labels, val, err = [], [], []
+    for gi in keep:
+        cnt = d["moments"][:, gi, ri, ci, 0]
+        if cnt.sum() <= 0:
+            continue
+        t = d["tail"][:, gi, ri, ci, qi]
+        labels.append(names[gi])
+        val.append(100 * t.sum() / cnt.sum())
+        halves = 100 * t / np.where(cnt > 0, cnt, np.nan)
+        err.append(abs(halves[0] - halves[1]) / 2)
+    gauss = 100 * math.erfc(k / math.sqrt(2))
+    fig, ax = plt.subplots(figsize=(max(4.5, 1.2 + 0.9 * len(labels)), 4.4))
+    ax.bar(range(len(labels)), val, yerr=err, capsize=3, color=[col[l] for l in labels])
+    ax.axhline(gauss, color="k", ls="--", lw=1.0)
+    ax.text(-0.4, gauss, f"bell curve {gauss:.2f} %", va="bottom", ha="left", fontsize=8)
+    ax.set_ylim(0, 1.15 * max(max(v + e for v, e in zip(val, err)), gauss))
+    ax.set_xticks(range(len(labels)))
+    ax.set_xticklabels(labels, rotation=35, ha="right", fontsize=8)
+    ax.set_ylabel(f"% of particles with |{component}_sgs| > {k:g} x typical")
+    ax.set_title(f"very fast particles, {region}", fontsize=10)
+    ax.grid(alpha=0.3, axis="y")
+    fig.tight_layout()
+    fig.savefig(out / "sgs_fast_share.png", dpi=150)
+    plt.close(fig)
+    with open(out / "sgs_fast_share.csv", "w", encoding="utf-8") as f:
+        f.write(f"group,region,component,k,percent,noise_percent,gaussian_percent\n")
+        for l, v, e in zip(labels, val, err):
+            f.write(f"{l},{region},{component},{k:g},{v:.4f},{e:.4f},{gauss:.4f}\n")
+
+
 def main(argv=None):
     a = parse_args(argv)
     npz = Path(a.npz)
@@ -134,6 +248,8 @@ def main(argv=None):
     for ri, rname in enumerate(d["region_names"]):
         plot_pdf(d, names, keep, ri, out / f"sgs_xi_pdf_{rname}.png")
     plot_tail(d, names, keep, out / "sgs_tail_share.png")
+    plot_rms_profile(d, names, keep, a.profile_x, a.x_wall, a.H, out)
+    plot_fast_share(d, names, keep, a.share_region, a.share_component, out)
     regions = [(str(r), *v) for r, v in zip(d["region_names"], d["regions"])]
     write_summary(out / "sgs_velocity_summary.csv", np.array(names), regions, d["moments"], d["tail"],
                   d["n_zero"], d["n_all"], d["n_skipped"])
