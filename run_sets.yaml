@@ -114,3 +114,125 @@ sets:
         n_sources: 500
         source_first: 3501
         source_last: 4000
+  aij_caseh_sgs_h1:
+    description: >-
+      Noise check of aij_caseh_sgs: the same 8 groups, C++ basic pass on outputs 1500-2250 only
+      (run_basic.sh <folder> 1500 2250; kaka 2026-12-25). Compare with aij_caseh_sgs_h2.
+    runs:
+      G0_present:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G0_present
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1
+        source_last: 500
+      G1_sgs_off:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G1_sgs_off
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 501
+        source_last: 1000
+      G2_dedt:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G2_dedt
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1001
+        source_last: 1500
+      G3_clip4:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G3_clip4
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1501
+        source_last: 2000
+      G4_edge:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G4_edge
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 2001
+        source_last: 2500
+      G5_all_clip4:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G5_all_clip4
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 2501
+        source_last: 3000
+      G6_all_clip3:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G6_all_clip3
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 3001
+        source_last: 3500
+      G7_all_clip245:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-2250_basic_G7_all_clip245
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 3501
+        source_last: 4000
+  aij_caseh_sgs_h2:
+    description: >-
+      Noise check of aij_caseh_sgs: the same 8 groups, C++ basic pass on outputs 2251-3000 only
+      (run_basic.sh <folder> 2251 3000; kaka 2026-12-25). Compare with aij_caseh_sgs_h1.
+    runs:
+      G0_present:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G0_present
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1
+        source_last: 500
+      G1_sgs_off:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G1_sgs_off
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 501
+        source_last: 1000
+      G2_dedt:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G2_dedt
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1001
+        source_last: 1500
+      G3_clip4:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G3_clip4
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 1501
+        source_last: 2000
+      G4_edge:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G4_edge
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 2001
+        source_last: 2500
+      G5_all_clip4:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G5_all_clip4
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 2501
+        source_last: 3000
+      G6_all_clip3:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G6_all_clip3
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 3001
+        source_last: 3500
+      G7_all_clip245:
+        output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+        particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/2251-3000_basic_G7_all_clip245
+        particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+        n_sources: 500
+        source_first: 3501
+        source_last: 4000
