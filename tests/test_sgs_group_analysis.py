@@ -115,3 +115,41 @@ def test_reduce_sgs_velocity_gaussian_and_clip(tmp_path):
     assert share.loc["B_clip", "percent"] == 0.0
     assert (tmp_path / "fig" / "sgs_tail_share.png").exists()
     assert (tmp_path / "fig" / "sgs_xi_pdf_box.png").exists()
+
+
+def test_reduce_sgs_freeze(tmp_path):
+    """A group whose SGS velocity is copied unchanged to the next output counts as frozen; a re-drawn one not."""
+    rfz = _load("reduce_sgs_freeze")
+    (tmp_path / "lsm_groups.txt").write_text(GROUPS_TXT)
+    bins = tmp_path / "bins"
+    bins.mkdir()
+    rng = np.random.default_rng(2)
+    n = 2000
+    src = rng.integers(1, 7, n)
+    ids = (src * 10000 + rng.integers(1, 9999, n)).astype(np.int32)
+    ids = np.unique(ids)
+    src = ids // 10000
+    m = ids.size
+    pos = np.column_stack([rng.uniform(560, 700, m), rng.uniform(300, 400, m), rng.uniform(0, 100, m)])
+    u0 = rng.standard_normal((m, 3)).astype(np.float32)
+    frozen_w = (src >= 4) & (np.arange(m) % 2 == 0)       # group B: half the particles keep w
+    for out, u in ((1500, u0), (1501, None)):
+        if u is None:
+            u = rng.standard_normal((m, 3)).astype(np.float32)
+            u[frozen_w, 2] = u0[frozen_w, 2]
+        order = rng.permutation(m)                          # files list particles in another order
+        _write_bin(bins / f"index0-{out}.bin", ids[order])
+        _write_bin(bins / f"position0-{out}.bin", pos[order].astype(np.float32))
+        _write_bin(bins / f"uvw_sgs0-{out}.bin", u[order])
+    rfz.main(["--bin-dir", str(bins), "--groups", str(tmp_path / "lsm_groups.txt"), "--out", str(tmp_path / "fz"),
+              "--first", "1500", "--last", "1500", "--stride", "1"])
+    s = pd.read_csv(tmp_path / "fz" / "sgs_freeze_summary.csv").set_index("group")
+    assert s.loc["A_gauss", "frozen_share_w"] == 0.0 and s.loc["A_gauss", "frozen_share_u"] == 0.0
+    expect = frozen_w[src >= 4].mean()
+    assert s.loc["B_clip", "frozen_share_w"] == pytest.approx(expect, abs=1e-9)
+    assert s.loc["B_clip", "frozen_share_all"] == 0.0
+    pfz = _load("plot_sgs_freeze")
+    pfz.main(["--npz", str(tmp_path / "fz" / "sgs_freeze.npz"), "--windows", "0", "1.5", "1.5", "3"])
+    prof = pd.read_csv(tmp_path / "fz" / "sgs_freeze_profile.csv")
+    assert (prof[(prof["group"] == "A_gauss")]["frozen_percent"] == 0).all()
+    assert (tmp_path / "fz" / "sgs_freeze_share.png").exists()
