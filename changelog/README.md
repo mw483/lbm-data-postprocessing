@@ -39,6 +39,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | 2026-12-24 | [2026-12-24_sgs-simple-plots.md](2026-12-24_sgs-simple-plots.md) | Branch `analysis/aij-sgs-groups`: two simple figures in `plot_sgs_velocity.py`: SGS velocity rms against height (m/s, far wake x/H 1.5-5) and share of very fast particles per group; old figures kept, no reducer rerun needed. Synthetic data only, not checked on real data | `04cee6c` |
 | 2026-12-24 | [2026-12-24_sgs-stations-and-far-conc.md](2026-12-24_sgs-stations-and-far-conc.md) | Branch `analysis/aij-sgs-groups`: SGS velocity rms profiles at x/H stations (`sgs_rms_stations`, Okaze et al. 2021 layout) and AIJ concentration profiles at x/H 1.5, 2, 3 (`aij_conc_far`, model only beyond 1.5). Synthetic data only, not checked on real data | `982520d` |
 | 2026-12-25 | [2026-12-25_aij-sgs-half-windows.md](2026-12-25_aij-sgs-half-windows.md) | Branch `analysis/aij-sgs-groups`: run sets `aij_caseh_sgs_h1` / `_h2` (the 8 SGS groups on outputs 1500-2250 and 2251-3000) as a noise check of the group differences; h1 includes the plume start-up. Set loading checked only, lab PC files not checked | `36caa74` |
+| 2026-12-25 | [2026-12-25_sgs-freeze-count.md](2026-12-25_sgs-freeze-count.md) | Branch `analysis/aij-sgs-groups`: `reduce_sgs_freeze.py` + `plot_sgs_freeze.py`, share of particles whose SGS velocity is unchanged over 0.8 s, per group (check of the frozen-velocity hypothesis for G0/G4). Synthetic data only, not run on real data or TSUBAME | `a215924` |
 
 ## Glossary
 
@@ -124,6 +125,7 @@ Notes on what changed in this repo and why. Each file covers one piece of work. 
 | Far wake | The region behind the building at x/H 1.5-5 from the leeward wall |
 | Cell rms | Standard deviation of the stored SGS velocity of one group in one 8 x 16 x 4 m cell; stands in for the particle's sigma |
 | Station | One x/H position behind the building where a vertical profile is taken |
+| Frozen velocity | A particle SGS velocity component that is bit-for-bit the same at two outputs 0.8 s (100 steps) apart |
 
 ## Inspecting the changes
 

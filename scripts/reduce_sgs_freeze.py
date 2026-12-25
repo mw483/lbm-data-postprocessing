@@ -16,6 +16,10 @@ Why: the solver adds a Gaussian random kick to every SGS component at every step
   beyond 2 sqrt(e) is thrown away with its decay term). Clipping (cap 1) does not give equal values, because the
   clip limit follows e at the particle, which changes as it moves. So the share answers directly, with no
   normalisation, whether SGS velocities get stuck ("frozen velocity", professor's review 2026-12-16, item 3).
+  Exception: Random_SGS_Velocity_Energy returns a zero increment wherever the interpolated e is exactly 0
+  (under any limiter); in the fluid that needs all eight surrounding cells at e = 0 (e.g. the never-filled halo
+  at the upper domain faces), so it should be rare here, but it is not separated in the count. A wall or ground
+  reflection flips a velocity sign, so a frozen particle that reflects is not counted (undercount).
   Expected if the freeze explains the large SGS rms of G0/G4: a large share for G0/G4, about 0 for the others.
 Reference: none (a code check); a correct scheme should give 0. Particles whose three SGS components are 0 at
   both outputs (G1 = SGS off) are left out and counted separately.

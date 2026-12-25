@@ -12,7 +12,7 @@ Figures, in --out (default: the folder of the npz):
     Why: shows where the velocities get stuck; read like a wind profile.
     Reference: 0 for a scheme without freezing; comparison between groups. Units: %; height in m (4 m bins).
   sgs_freeze_share.png
-    What: one bar per group, % of all particle pairs in the domain with a frozen --component (default w).
+    What: one bar per group, % of all particle pairs in the reducer's bins (default x/H -1 to 12, z < 192 m) with a frozen --component (default w).
     Why: one headline number per setting. Reference: 0. Units: %.
 
 Run:  python scripts/plot_sgs_freeze.py --npz <folder>/sgs_freeze/sgs_freeze.npz
@@ -111,7 +111,7 @@ def main(argv=None):
     ax.set_xticks(range(len(live)))
     ax.set_xticklabels([names[gi] for gi in live], rotation=35, ha="right", fontsize=8)
     ax.set_ylabel(f"% of particles with unchanged {a.component}_sgs over 0.8 s")
-    ax.set_title("frozen SGS velocity, whole domain", fontsize=10)
+    ax.set_title("frozen SGS velocity, all reducer bins (x/H -1 to 12, z < 192 m by default)", fontsize=9)
     ax.grid(alpha=0.3, axis="y")
     fig.tight_layout()
     fig.savefig(out / "sgs_freeze_share.png", dpi=150)
