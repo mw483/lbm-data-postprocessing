@@ -1,0 +1,70 @@
+set: aij_caseh_sgs
+runs:
+  G0_present:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G0_present
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 1
+    source_last: 500
+  G1_sgs_off:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G1_sgs_off
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 501
+    source_last: 1000
+  G2_dedt:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G2_dedt
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 1001
+    source_last: 1500
+  G3_clip4:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G3_clip4
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 1501
+    source_last: 2000
+  G4_edge:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G4_edge
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 2001
+    source_last: 2500
+  G5_all_clip4:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G5_all_clip4
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 2501
+    source_last: 3000
+  G6_all_clip3:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G6_all_clip3
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 3001
+    source_last: 3500
+  G7_all_clip245:
+    output: D:/lbm_results/aij_caseh_640x352x192_sgs/output
+    particle_postprocess: D:/lbm_results/aij_caseh_640x352x192_sgs/postprocess_particle/1500-3000_basic_G7_all_clip245
+    particle_reduced: D:/lbm_results/aij_caseh_640x352x192_sgs/particle_reduced
+    n_sources: 500
+    source_first: 3501
+    source_last: 4000
+inputs:
+  G0_present: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G0_present
+  G1_sgs_off: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G1_sgs_off
+  G2_dedt: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G2_dedt
+  G3_clip4: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G3_clip4
+  G4_edge: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G4_edge
+  G5_all_clip4: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G5_all_clip4
+  G6_all_clip3: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G6_all_clip3
+  G7_all_clip245: D:\lbm_results\aij_caseh_640x352x192_sgs\postprocess_particle\1500-3000_basic_G7_all_clip245
+script: compare_aij_concentration.py
+written: '2026-12-24T17:08:59'
+repo_commit: 89dec2c

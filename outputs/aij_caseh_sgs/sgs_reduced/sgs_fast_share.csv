@@ -1,0 +1,8 @@
+group,region,component,k,percent,noise_percent,gaussian_percent
+G0_present,far_wake,w,3,0.2564,0.0472,0.2700
+G2_dedt,far_wake,w,3,1.2836,0.0856,0.2700
+G3_clip4,far_wake,w,3,1.4372,0.1016,0.2700
+G4_edge,far_wake,w,3,0.2474,0.0339,0.2700
+G5_all_clip4,far_wake,w,3,1.3015,0.0941,0.2700
+G6_all_clip3,far_wake,w,3,1.2646,0.0736,0.2700
+G7_all_clip245,far_wake,w,3,1.2198,0.0795,0.2700
